@@ -100,8 +100,8 @@ window.addEventListener('keydown',e=>{
 })
 function pick(e){
   let bounds=world.getBoundingClientRect()
-  let x=(e.clientX-bounds.left)/bounds.width*W-W/2,y=(e.clientY-bounds.top)/bounds.height*H-H/2+150
-  if(phase==='idle'&&abs(x-dogX)<12&&abs(y-(pet.y-7))<8)return 'pet'
+  let x=(e.clientX-bounds.left)*W/bounds.width-W/2,y=(e.clientY-bounds.top)*H/bounds.height-H/2+150
+  if(phase==='idle'&&hitsPet(x,y))return 'pet'
   if(abs(x-bowlX)<9&&abs(y-(floorY(1)-4))<6)return 'bowl'
   const action=findTask(x,y)
   if(action&&y<=floorY(tasks[action].f)-14)return {action}
