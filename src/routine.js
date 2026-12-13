@@ -61,23 +61,44 @@ function decide(){
     if(active)statusText(reason)
   }
 }
+// 预演期间暂停实时世界的游戏时钟 T，保留活动、接管倒计时和气泡的剩余时长。
+let liveDay
+function startPreview(){
+  liveDay={
+    T,automatic,resumeAt,reason,priority,intent,active,began,queued,
+    floor,destination,phase,phaseTime,liftY,doorRatio,
+    personX,dogX,pGoal,dGoal,pDir,dDir,heart,
+    pet:{...pet},thought:{...thought},message:$('#message').textContent
+  }
+  // 从当前楼层开启新日程，避免沿用实时世界未完成的乘梯任务。
+  minute=450;needs={hunger:41,energy:87,mood:64}
+  automatic=true;resumeAt=0
+  reason=priority=intent=active='';queued=null
+  destination=floor;phase='idle';phaseTime=doorRatio=heart=0
+  liftY=floorY(floor)
+  startPetPreview()
+}
+function resumeLiveDay(){
+  // 设备时间继续向前，按新时间重评作息时仍需知道先前的优先任务。
+  minute=localMinute();needs=realStats
+  ;({T,automatic,resumeAt,reason,priority,intent,active,began,queued,
+    floor,destination,phase,phaseTime,liftY,doorRatio,
+    personX,dogX,pGoal,dGoal,pDir,dDir,heart}=liveDay)
+  Object.assign(pet,liveDay.pet)
+  Object.assign(thought,liveDay.thought,{needsPaint:true})
+  $('#thoughtText').textContent=thought.text
+  statusText(liveDay.message)
+  liveDay=null
+}
 function toggleDemo(){
   demo=!demo
-  if(demo){
-    previousMode=automatic
-    minute=450;needs={hunger:41,energy:87,mood:64}
-    automatic=true
-  }else{
-    minute=localMinute();needs=realStats;automatic=previousMode
-  }
-  reason=priority='';resumeAt=nextDecision=0
-  swapPetDay()
+  if(demo)startPreview()
+  else resumeLiveDay()
+  nextDecision=nextDisplay=0
   $('#preview').textContent=demo?'回到实时':'快进一天'
   $('#preview').setAttribute('aria-pressed',demo)
-  if(!automatic){stopTask();statusText('手动模式 · 自由活动')}
-  decide();refreshHUD()
+  decide();reflect();controls();refreshHUD()
 }
-let previousMode=true
 $('#preview').onclick=toggleDemo
 $('#auto').onclick=()=>{
   if(autoOn()){

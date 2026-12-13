@@ -1,7 +1,6 @@
 // 小狗自己决定去哪儿。主人换楼时，先跑回主人所在层，再一起乘电梯。
 function freshPetNeeds(){return {hunger:42,mood:66}}
 const livePet=freshPetNeeds()
-let savedLiveFood=false
 const pet={
   needs:livePet, mode:'follow',y:floorY(1),target:1,walking:false,
   heldUntil:5,arrived:null,food:false,exploreAfter:0,nextFloor:1,nextInvite:20,
@@ -30,18 +29,11 @@ function followPet(seconds=5){
   pet.heldUntil=T+seconds
   petMode('follow',floor,followGoal())
 }
-function swapPetDay(){
-  // 预演用一份新状态。返回时恢复实时数值和之前没吃完的那份粮。
-  if(demo){
-    savedLiveFood=pet.food
-    pet.needs=freshPetNeeds()
-    pet.food=false
-  }else{
-    pet.needs=livePet
-    pet.food=savedLiveFood
-  }
+function startPetPreview(){
+  pet.needs=freshPetNeeds()
+  pet.food=false;pet.y=liftY
   pet.nextInvite=T+20;pet.exploreAfter=0;pet.nextFloor=1;pet.until=0
-  if(phase==='idle')followPet()
+  followPet()
 }
 function petHUD(){
   const caption=pet.until>T?pet.message:petNames[pet.mode]
