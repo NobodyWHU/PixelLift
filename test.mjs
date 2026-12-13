@@ -13,15 +13,15 @@ assert(!html.includes('<script src'))
 // 顶栏不接收指针事件，楼层和底部操作区必须放在它外面。
 assert(/<\/nav>\s*<\/header>\s*<button class="floor"/.test(html), '顶部导航结束后应关闭 header，再放置楼层按钮')
 
-// 每个场景独享一套时钟、存储和游戏状态。
-function createGame(now){
+// 默认隔离场景。模拟页面重载时只复用存储。
+function createGame(now,store=new Map()){
   class Clock extends Date {
     getHours(){return Math.floor(now()/60)}
     getMinutes(){return now()%60}
     getSeconds(){return 0}
   }
   const listeners={}
-  const ui={},store=new Map()
+  const ui={}
   const run=vm.createContext({Date:Clock,window:{addEventListener(name,fn){listeners[name]=fn}},
     localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
     document:{querySelectorAll:()=>[],querySelector:k=>ui[k]??=element(),createElement:element},
@@ -42,7 +42,8 @@ function createGame(now){
   world.getBoundingClientRect=()=>({left:0,top:0,width:world.width,height:world.height})
   const click=(x,y)=>world.onclick({clientX:x+world.width/2,clientY:y-150+world.height/2})
   const preview=seconds=>{ui['#preview'].onclick();step(seconds);ui['#preview'].onclick()}
-  return {ui,store,evaluate,step,until,awaitTask,click,preview,press:key=>listeners.keydown({key})}
+  return {ui,store,evaluate,step,until,awaitTask,click,preview,
+    press:key=>listeners.keydown({key}),pagehide:()=>listeners.pagehide()}
 }
 let current=8*60
 const {ui,store,evaluate,step,until,awaitTask}=createGame(()=>current)
@@ -71,6 +72,7 @@ evaluate('saveNeeds()')
 assert.equal(store.size,1)
 const petBefore=evaluate('JSON.stringify(pet.needs)')
 const before=evaluate('JSON.stringify(realStats)')
+const readingBegan=evaluate('began')
 ui['#preview'].onclick()
 const seen=new Set()
 let eveningTV=false,nightSleep=false
@@ -89,10 +91,13 @@ ui['#preview'].onclick()
 assert.equal(evaluate('JSON.stringify(needs)'),before)
 assert.equal(evaluate('JSON.stringify(pet.needs)'),petBefore)
 assert.equal(evaluate('automatic'),false)
+check('read')
+assert.equal(evaluate('intent'),'read')
+assert.equal(evaluate('began'),readingBegan,'读书应延续原进度')
 ui['#snow'].onclick();step(.2);assert.match(thoughtText(),/雪停/)
 ui['#snow'].onclick();step(.2);assert.match(thoughtText(),/雪真漂亮/)
-// 如果回到了原来的读书任务，先停止，再检查重新开始时的气泡。
-if(evaluate("intent==='read'"))ui['#read'].onclick()
+// 先结束恢复的读书任务，再检查重新开始时的气泡。
+ui['#read'].onclick()
 ui['#read'].onclick();step(.2);assert.match(thoughtText(),/读到/)
 ui['#read'].onclick();step(.2);assert.equal(ui['#thought'].hidden,true)
 console.log('PASS thought bubbles, schedule, needs, overrides, local save, 24-hour demo, isolation')
@@ -143,12 +148,16 @@ awaitTask('play')
 ui['#feedPet'].onclick()
 step(.5)
 checkBowl(true,'玩球时放的粮应留在食盆里')
+const playingBegan=evaluate('began')
 ui['#preview'].onclick()
 checkBowl(false,'快进应从空食盆开始')
 step(1)
 ui['#preview'].onclick()
 checkBowl(true,'回到实时时，原来的狗粮应还在')
-if(evaluate("intent==='play'"))ui['#play'].onclick()
+check('play')
+assert.equal(evaluate('intent'),'play')
+assert.equal(evaluate('began'),playingBegan,'玩球应延续原进度')
+ui['#play'].onclick()
 until('!pet.food&&pet.needs.hunger<6',25)
 step(.3)
 checkBowl(false,'吃完后应能再次放粮')
@@ -162,6 +171,42 @@ ui['#preview'].onclick()
 checkBowl(false,'再次快进也应从空食盆开始')
 ui['#preview'].onclick()
 console.log('PASS pet bowl isolation')
+
+test('页面重载恢复三项需求，快进期间离开页面也不能写入预演数据',()=>{
+  const now=()=>9*60
+  const game=createGame(now)
+  const stats={hunger:57,energy:61,mood:83}
+  game.evaluate('Object.assign(needs,'+JSON.stringify(stats)+')')
+  game.pagehide()
+  const key='pixel-lift-needs-v1'
+  assert.deepEqual(JSON.parse(game.store.get(key)),stats)
+  const reload=createGame(now,game.store)
+  const loadedNeeds=()=>({...reload.evaluate('needs')})
+  assert.deepEqual(loadedNeeds(),stats)
+  reload.ui['#preview'].onclick()
+  reload.step(16)
+  assert.notDeepEqual(loadedNeeds(),stats)
+  assert.deepEqual(JSON.parse(game.store.get(key)),stats)
+  reload.pagehide()
+  assert.deepEqual(JSON.parse(game.store.get(key)),stats)
+})
+
+for(const snow of [true,false]){
+  test('快进中'+(snow?'开启':'关闭')+'飘雪，返回后天气与可见提示一致',()=>{
+    const {ui,press,evaluate,step}=createGame(()=>9*60)
+    press('1')
+    ui['#snow'].onclick()
+    if(!snow)ui['#snow'].onclick()
+    ui['#preview'].onclick()
+    ui['#snow'].onclick()
+    ui['#preview'].onclick()
+    step(.2)
+    assert.equal(evaluate('snowing'),snow)
+    const stale=snow?/雪停/:/雪真漂亮|又下雪/
+    if(!ui['#thought'].hidden)assert.doesNotMatch(ui['#thoughtText'].textContent,stale)
+    assert.doesNotMatch(ui['#message'].textContent,stale)
+  })
+}
 
 test('手动留在一楼时，预演的乘梯任务不能带回实时模式',()=>{
   const {ui,step,evaluate,preview}=createGame(()=>12*60)
@@ -189,16 +234,65 @@ test('进食刚使饥饿值跌破 72 时，预演往返不能提前打断进食'
   assert.equal(evaluate('active'),'eat')
 })
 
-test('点击小狗头顶的玩球邀请气泡可以开始玩球',()=>{
-  const {step,evaluate,press,click}=createGame(()=>8*60)
+function hungryDog(){
+  const game=createGame(()=>9*60)
+  game.press('1')
+  game.evaluate('pet.needs.hunger=80')
+  game.until("pet.mode==='wait'&&!pet.walking&&dogX===15&&pet.icon==='food'")
+  return game
+}
+
+test('点击等饭小狗旁的食盆左侧应放粮，不能摸狗',()=>{
+  const {evaluate,click}=hungryDog()
+  click(24,245)
+  assert.equal(evaluate('pet.food'),true)
+  assert.equal(evaluate('heart'),0)
+})
+
+test('点击玩球邀请旁的食盆右侧应放粮，不能开始玩球',()=>{
+  const {press,step,evaluate,until,click}=createGame(()=>9*60)
   press('1')
-  step(21)
-  assert(evaluate("pet.mode==='invite'&&pet.icon==='ball'&&pet.until>T&&heart===0"))
+  step(1)
+  click(0,246)
+  until("pet.mode==='invite'&&!pet.walking&&dogX===23",25)
+  click(33,246)
+  assert.equal(evaluate('pet.food'),true)
+  assert.notEqual(evaluate('intent'),'play')
+})
+
+function invitingDog(){
+  const game=createGame(()=>8*60)
+  game.press('1')
+  game.step(21)
+  assert(game.evaluate("pet.mode==='invite'&&pet.icon==='ball'&&pet.until>T&&heart===0&&!pet.walking"))
+  return game
+}
+
+test('点击小狗头顶的玩球邀请气泡可以开始玩球',()=>{
+  const {step,evaluate,click}=invitingDog()
   // 一楼开局时，气泡中心位于小狗右侧 11 像素，脚底上方约 26 像素。
   click(evaluate('dogX')+11,evaluate('pet.y')-26)
   step(1)
   assert.equal(evaluate('active'),'play')
   assert.equal(evaluate('pet.mode'),'play')
+})
+
+test('点击邀请气泡外或已隐藏、过期的气泡位置不能触发玩球',()=>{
+  for(const hide of ['','heart=1','pet.until=T']){
+    const {evaluate,click}=invitingDog()
+    const rect=evaluate('petBubbleRect()')
+    if(hide)evaluate(hide)
+    click(rect.left+(hide?9:rect.width),rect.top+8)
+    assert.notEqual(evaluate('intent'),'play',hide||'气泡右边界外')
+  }
+})
+
+test('点击等饭气泡不能触发摸狗',()=>{
+  const {evaluate,click}=hungryDog()
+  const rect=evaluate('petBubbleRect()')
+  click(rect.left+9,rect.top+8)
+  assert.equal(evaluate('heart'),0)
+  assert.notEqual(evaluate('intent'),'play')
 })
 
 test('上网时摸小狗，互动反馈结束后底栏仍显示主人活动',()=>{

@@ -45,8 +45,11 @@ function onArrival(){
     think(active,activityLines[active])
   }
 }
+function snowThoughtText(){
+  return snowing?'今天的雪真漂亮！':'雪停了，好安静。'
+}
 function snowThought(){
-  if(active!=='sleep')think('snow',snowing?'今天的雪真漂亮！':'雪停了，好安静。')
+  if(active!=='sleep')think('snow',snowThoughtText())
 }
 function idleThought(){
   if(phase!=='idle'||active==='sleep'||T<thought.until)return

@@ -101,6 +101,8 @@ window.addEventListener('keydown',e=>{
 function pick(e){
   let bounds=world.getBoundingClientRect()
   let x=(e.clientX-bounds.left)*W/bounds.width-W/2,y=(e.clientY-bounds.top)*H/bounds.height-H/2+150
+  // 食盆本体优先，盆外的点击余量仍让给小狗和邀请气泡。
+  if(inRect(x,y,bowlRect))return 'bowl'
   if(phase==='idle'&&hitsPet(x,y))return 'pet'
   if(abs(x-bowlX)<9&&abs(y-(floorY(1)-4))<6)return 'bowl'
   const action=findTask(x,y)

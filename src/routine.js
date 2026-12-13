@@ -61,6 +61,10 @@ function decide(){
     if(active)statusText(reason)
   }
 }
+// 与飘雪按钮的底栏提示对应。切换预演时只更新天气信息，保留其他活动提示。
+function snowStatus(snow){
+  return snow?'又下雪了，看看窗外吧':'雪停了，山里好安静'
+}
 // 预演期间暂停实时世界的游戏时钟 T，保留活动、接管倒计时和气泡的剩余时长。
 let liveDay
 function startPreview(){
@@ -68,7 +72,7 @@ function startPreview(){
     T,automatic,resumeAt,reason,priority,intent,active,began,queued,
     floor,destination,phase,phaseTime,liftY,doorRatio,
     personX,dogX,pGoal,dGoal,pDir,dDir,heart,
-    pet:{...pet},thought:{...thought},message:$('#message').textContent
+    pet:{...pet},thought:{...thought},snowing,message:$('#message').textContent
   }
   // 从当前楼层开启新日程，避免沿用实时世界未完成的乘梯任务。
   minute=450;needs={hunger:41,energy:87,mood:64}
@@ -86,6 +90,11 @@ function resumeLiveDay(){
     personX,dogX,pGoal,dGoal,pDir,dDir,heart}=liveDay)
   Object.assign(pet,liveDay.pet)
   Object.assign(thought,liveDay.thought,{needsPaint:true})
+  // 飘雪开关全局共享。直接更新文案，避免重新触发气泡或延长显示时间。
+  if(snowing!==liveDay.snowing){
+    if(thought.icon==='snow'&&thought.text)thought.text=snowThoughtText()
+    if(liveDay.message===snowStatus(liveDay.snowing))liveDay.message=snowStatus(snowing)
+  }
   $('#thoughtText').textContent=thought.text
   statusText(liveDay.message)
   liveDay=null

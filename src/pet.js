@@ -11,6 +11,7 @@ const petNames={
   meal:'吃饭',joy:'开心',lonely:'想你了',play:'接球',ride:'一起乘梯'
 }
 const bowlX=30, stairsX=-114
+const bowlRect={left:bowlX-8,top:floorY(1)-6,width:16,height:6}
 function petSays(icon,text,seconds=3){
   pet.icon=icon;pet.message=text;pet.until=T+seconds
 }
@@ -169,8 +170,8 @@ function petProps(){
   for(let f=1;f<=3;f++)box(-124,floorY(f),23,2,cream)
   const y=floorY(1)
   if(pet.food)for(let j=0;j<6;j++)box(bowlX-6+j*2,y-8+abs(j-3)%2,3,4,j%2?gold:wood)
-  frame(bowlX-8,y-6,16,6,'#e4564b')
-  box(bowlX-8,y-5,16,1,cream)
+  frame(bowlRect.left,bowlRect.top,bowlRect.width,bowlRect.height,'#e4564b')
+  box(bowlRect.left,bowlRect.top+1,bowlRect.width,1,cream)
   box(bowlX-2,y-3,4,2,'#ffd992')
 }
 const petIcons={
@@ -185,12 +186,14 @@ function petBubbleRect(){
   const x=R(dogX)
   return {left:x+(x<0?11:-11)-9,top:R(pet.y)-34+R(sin(T*3)),width:19,height:16}
 }
+function inRect(x,y,rect){
+  return x>=rect.left&&x<rect.left+rect.width&&y>=rect.top&&y<rect.top+rect.height
+}
 function hitsPet(x,y){
   if(abs(x-dogX)<12&&abs(y-(pet.y-7))<8)return true
   if(pet.mode!=='invite'||pet.icon!=='ball'||pet.walking)return false
   const rect=petBubbleRect()
-  if(!rect)return false
-  return x>=rect.left&&x<rect.left+rect.width&&y>=rect.top&&y<rect.top+rect.height
+  return !!rect&&inRect(x,y,rect)
 }
 function drawPet(){
   const y=R(pet.y)-1,x=R(dogX)
