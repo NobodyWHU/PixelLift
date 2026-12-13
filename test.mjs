@@ -1,37 +1,52 @@
 // 运行 node test.mjs。用可控时钟检验作息、状态和打包后的交互逻辑。
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
+import test from 'node:test'
 import {readFileSync} from 'node:fs'
-let current=8*60
-class Clock extends Date {
-  getHours(){return Math.floor(current/60)}
-  getMinutes(){return current%60}
-  getSeconds(){return 0}
-}
 const paint=new Proxy({},{get:()=>()=>({addColorStop(){}})})
 function element(){
   return {clientWidth:1440,clientHeight:900,style:{setProperty(){}},setAttribute(){},
     getContext:()=>paint,classList:{toggle(){}},firstElementChild:{getContext:()=>paint}}
 }
-const ui={},store=new Map()
-const run=vm.createContext({Date:Clock,window:{addEventListener(){}},
-  localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
-  document:{querySelectorAll:()=>[],querySelector:k=>ui[k]??=element(),createElement:element},
-  requestAnimationFrame(){},setTimeout(){}})
-const evaluate=s=>vm.runInContext(s,run)
 const html=readFileSync('PixelLift.html','utf8')
 assert(!html.includes('<script src'))
 // 顶栏不接收指针事件，楼层和底部操作区必须放在它外面。
 assert(/<\/nav>\s*<\/header>\s*<button class="floor"/.test(html), '顶部导航结束后应关闭 header，再放置楼层按钮')
-for(const [,source] of html.matchAll(/<script>([\s\S]+?)<\/script>/g))evaluate(source)
-const step=n=>evaluate('for(let i=0;i<'+Math.round(n*30)+';i++)tick(1/30);render()')
-const check=key=>assert.equal(evaluate('active'),key)
-// 两层电梯行程的耗时取决于用户的速度设置。保留超时上限，避免卡住时误通过。
-function awaitTask(key){
+
+// 每个场景独享一套时钟、存储和游戏状态。
+function createGame(now){
+  class Clock extends Date {
+    getHours(){return Math.floor(now()/60)}
+    getMinutes(){return now()%60}
+    getSeconds(){return 0}
+  }
+  const listeners={}
+  const ui={},store=new Map()
+  const run=vm.createContext({Date:Clock,window:{addEventListener(name,fn){listeners[name]=fn}},
+    localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
+    document:{querySelectorAll:()=>[],querySelector:k=>ui[k]??=element(),createElement:element},
+    requestAnimationFrame(){},setTimeout(){}})
+  const evaluate=s=>vm.runInContext(s,run)
+  for(const [,source] of html.matchAll(/<script>([\s\S]+?)<\/script>/g))evaluate(source)
+  const step=n=>evaluate('for(let i=0;i<'+Math.round(n*30)+';i++)tick(1/30);render()')
+  function until(condition,seconds=15){
+    for(let i=0;i<seconds*10&&!evaluate(condition);i++)evaluate('for(let j=0;j<3;j++)tick(1/30)')
+    assert(evaluate(condition),condition)
+    evaluate('render()')
+  }
+  // 两层电梯行程的耗时取决于用户的速度设置。保留超时上限，避免卡住时误通过。
   const timeout=evaluate('2*settings.secondsPerFloor+2*settings.doorSeconds+320/settings.walkSpeed+1')
-  for(let i=0;i<timeout*10&&evaluate('active')!==key;i++)step(.1)
-  check(key)
+  const awaitTask=key=>until('active==='+JSON.stringify(key),timeout)
+  // 用画布原始像素模拟鼠标位置，走实际拾取逻辑。
+  const world=ui['#world']
+  world.getBoundingClientRect=()=>({left:0,top:0,width:world.width,height:world.height})
+  const click=(x,y)=>world.onclick({clientX:x+world.width/2,clientY:y-150+world.height/2})
+  const preview=seconds=>{ui['#preview'].onclick();step(seconds);ui['#preview'].onclick()}
+  return {ui,store,evaluate,step,until,awaitTask,click,preview,press:key=>listeners.keydown({key})}
 }
+let current=8*60
+const {ui,store,evaluate,step,until,awaitTask}=createGame(()=>current)
+const check=key=>assert.equal(evaluate('active'),key)
 const thoughtText=()=>ui['#thoughtText'].textContent
 step(1);assert.equal(ui['#thought'].hidden,false);assert.match(thoughtText(),/雪/)
 step(4);assert.equal(ui['#thought'].hidden,true)
@@ -76,16 +91,13 @@ assert.equal(evaluate('JSON.stringify(pet.needs)'),petBefore)
 assert.equal(evaluate('automatic'),false)
 ui['#snow'].onclick();step(.2);assert.match(thoughtText(),/雪停/)
 ui['#snow'].onclick();step(.2);assert.match(thoughtText(),/雪真漂亮/)
+// 如果回到了原来的读书任务，先停止，再检查重新开始时的气泡。
+if(evaluate("intent==='read'"))ui['#read'].onclick()
 ui['#read'].onclick();step(.2);assert.match(thoughtText(),/读到/)
 ui['#read'].onclick();step(.2);assert.equal(ui['#thought'].hidden,true)
 console.log('PASS thought bubbles, schedule, needs, overrides, local save, 24-hour demo, isolation')
 
 // 小狗和主人可以在不同楼层，但必须会合后才能关门。
-function until(condition,seconds=15){
-  for(let i=0;i<seconds*10&&!evaluate(condition);i++)evaluate('for(let j=0;j<3;j++)tick(1/30)')
-  assert(evaluate(condition),condition)
-  evaluate('render()')
-}
 evaluate("Object.assign(pet.needs,freshPetNeeds());pet.nextInvite=T+60;go(1)")
 until("floor===1&&phase==='idle'&&pet.mode==='nap'&&!pet.walking",25)
 evaluate('pet.nextInvite=T')
@@ -136,6 +148,7 @@ checkBowl(false,'快进应从空食盆开始')
 step(1)
 ui['#preview'].onclick()
 checkBowl(true,'回到实时时，原来的狗粮应还在')
+if(evaluate("intent==='play'"))ui['#play'].onclick()
 until('!pet.food&&pet.needs.hunger<6',25)
 step(.3)
 checkBowl(false,'吃完后应能再次放粮')
@@ -149,3 +162,69 @@ ui['#preview'].onclick()
 checkBowl(false,'再次快进也应从空食盆开始')
 ui['#preview'].onclick()
 console.log('PASS pet bowl isolation')
+
+test('手动留在一楼时，预演的乘梯任务不能带回实时模式',()=>{
+  const {ui,step,evaluate,preview}=createGame(()=>12*60)
+  ui['#auto'].onclick()
+  ui['#auto'].onclick()
+  assert.equal(evaluate('automatic'),false)
+  preview(.4)
+  step(11)
+  assert.equal(evaluate('floor'),1)
+  assert.equal(evaluate('phase'),'idle')
+  assert.equal(evaluate('pet.y'),evaluate('floorY(1)'))
+})
+
+test('进食刚使饥饿值跌破 72 时，预演往返不能提前打断进食',()=>{
+  const {ui,step,evaluate,preview}=createGame(()=>15*60)
+  evaluate('needs.hunger=72.01')
+  ui['#auto'].onclick()
+  step(2)
+  assert.equal(evaluate('active'),'eat')
+  assert(evaluate('needs.hunger<72&&needs.hunger>18'))
+  preview(.2)
+  step(.5)
+  assert.equal(evaluate('intent'),'eat')
+  assert.equal(evaluate('priority'),'eat')
+  assert.equal(evaluate('active'),'eat')
+})
+
+test('点击小狗头顶的玩球邀请气泡可以开始玩球',()=>{
+  const {step,evaluate,press,click}=createGame(()=>8*60)
+  press('1')
+  step(21)
+  assert(evaluate("pet.mode==='invite'&&pet.icon==='ball'&&pet.until>T&&heart===0"))
+  // 一楼开局时，气泡中心位于小狗右侧 11 像素，脚底上方约 26 像素。
+  click(evaluate('dogX')+11,evaluate('pet.y')-26)
+  step(1)
+  assert.equal(evaluate('active'),'play')
+  assert.equal(evaluate('pet.mode'),'play')
+})
+
+test('上网时摸小狗，互动反馈结束后底栏仍显示主人活动',()=>{
+  const {ui,step,evaluate,click,awaitTask}=createGame(()=>9*60)
+  ui['#web'].onclick()
+  awaitTask('web')
+  const original=ui['#message'].textContent
+  click(evaluate('dogX'),evaluate('pet.y')-7)
+  assert(evaluate('heart>0'),'点击应触发摸狗反馈')
+  step(27)
+  assert.equal(evaluate('active'),'web')
+  assert.equal(ui['#message'].textContent,original)
+})
+
+test('乘梯时预演，返回后接续原行程、排队动作和手动接管倒计时',()=>{
+  const {ui,step,evaluate,preview,until}=createGame(()=>12*60)
+  ui['#sleep'].onclick()
+  until("phase==='travel'&&liftY!==floorY(1)")
+  ui['#read'].onclick()
+  const height=evaluate('liftY')
+  preview(4)
+  assert.equal(evaluate('liftY'),height)
+  assert.equal(evaluate('phase'),'travel')
+  step(29)
+  assert.equal(evaluate('active'),'read')
+  assert.equal(evaluate('floor'),2)
+  step(2)
+  assert.equal(evaluate('intent'),'play')
+})
