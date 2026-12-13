@@ -21,6 +21,8 @@ const run=vm.createContext({Date:Clock,window:{addEventListener(){}},
 const evaluate=s=>vm.runInContext(s,run)
 const html=readFileSync('PixelLift.html','utf8')
 assert(!html.includes('<script src'))
+// 顶栏不接收指针事件，楼层和底部操作区必须放在它外面。
+assert(/<\/nav>\s*<\/header>\s*<button class="floor"/.test(html), '顶部导航结束后应关闭 header，再放置楼层按钮')
 for(const [,source] of html.matchAll(/<script>([\s\S]+?)<\/script>/g))evaluate(source)
 const step=n=>evaluate('for(let i=0;i<'+Math.round(n*30)+';i++)tick(1/30);render()')
 const check=key=>assert.equal(evaluate('active'),key)
