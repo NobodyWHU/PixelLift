@@ -71,6 +71,7 @@ function toggleDemo(){
     minute=localMinute();needs=realStats;automatic=previousMode
   }
   reason=priority='';resumeAt=nextDecision=0
+  swapPetDay()
   $('#preview').textContent=demo?'回到实时':'快进一天'
   $('#preview').setAttribute('aria-pressed',demo)
   if(!automatic){stopTask();statusText('手动模式 · 自由活动')}
@@ -90,6 +91,7 @@ $('#auto').onclick=()=>{
   refreshHUD()
 }
 function refreshHUD(){
+  petHUD()
   const pad=n=>String(F(n)).padStart(2,'0')
   $('#time').textContent=pad(minute/60)+':'+pad(minute%60)
   $('#speed').textContent=demo?'快进 ×360':'本地时间'

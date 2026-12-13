@@ -66,10 +66,10 @@ function icons(){
 const dogHead=['..bb.....bb..','.baabbbbbbba.','baaaawwwaaabb','baaawwwwaaaab','bbawwwwwwaabb','.bbwkwwwkwbb.','..bwwwwwwwb..','..bwwwkwwwb..','...bwwtwwb...','....bbbbb....']
 const fur={a:'#c3763d',w:'#fff5da',b:'#533235',k:'#22172e',t:'#ed6c64'}
 onCanvas($('#paw'),()=>sprite(3,3,dogHead,fur))
-function dog(x,y,dir,walk){
+function dog(x,y,dir,walk,mood=75){
   let step=walk&&sin(T*16)>0?1:0, sign=dir>0?1:-1
   x=R(x);y=R(y)
-  line(x-5*sign,y-6,x-9*sign,y-9+R(sin(T*11)),fur.b,2)
+  line(x-5*sign,y-6,x-9*sign,y-(mood<35?4:9)+R((mood>=60?2:1)*sin(T*(mood>=60?15:5))),fur.b,2)
   for(let s of [-1,1]){box(x+s*4-1+s*step,y-4,3,4,ink);box(x+s*4-1+s*step,y-4,2,3,fur.w)}
   box(x-6,y-9-step,13,7,fur.b);box(x-5,y-8-step,11,5,fur.w)
   box(x-sign*4-1,y-8-step,3,3,fur.a);box(x+sign*3-2,y-6-step,6,2,'#e14643')

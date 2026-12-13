@@ -3,7 +3,7 @@ const settings={walkSpeed:100,secondsPerFloor:3,doorSeconds:1}
 const names=['','壁炉客厅','工作室','阁楼卧室']
 const buttons=[...document.querySelectorAll('.floor')]
 let floor=1, destination=1, phase='idle', phaseTime=0, liftY=floorY(1), doorRatio=0
-let personX=-36,dogX=-9,pGoal=-36,dGoal=-9,pDir=1,dDir=-1,heart=0,nextWalk=3
+let personX=-36,dogX=-9,pGoal=-36,dGoal=-9,pDir=1,dDir=-1,heart=0
 let music=false,audio,melody,beat=0
 function note(freq,duration=.45,volume=.08){
   if(!music)return
@@ -41,10 +41,12 @@ function resize(){
   const wide=h<=550&&w>=600
   const top=wide?54:(w<=1080||w/h<=1.5)?102:84
   const bottom=wide?67:w<=720?120:w<=1050?116:max(80,h*.097)
-  let unit=min(w/278,(h-top-bottom)/229,h/300)
+  const petBar=wide||(w>1080&&w/h>1.5)?0:44
+  $('main').style.setProperty('--petBottom',bottom+'px')
+  let unit=min(w/278,(h-top-bottom-petBar)/229,h/300)
   // 楼顶和雪地之间有 229 个游戏像素，横屏要给左边的状态栏留位。
   if(wide)unit=min(unit,w/470)
-  originY=(top+h-bottom)/2+3*unit
+  originY=(top+h-bottom-petBar)/2+3*unit
   unit=max(.4,unit)
   W=Math.ceil(w/unit/2)*2;H=Math.ceil(max(h-originY,originY)/unit)*2
   world.width=W;world.height=H
@@ -81,15 +83,10 @@ function go(f,x=-37,key=''){
   }
   phase='idle'
   onPlan(key)
-  pGoal=max(-91,min(30,x));dGoal=pGoal+(pGoal>1?-21:21)
-  if(key==='sleep')dGoal=-28
-  if(key==='web')dGoal=-23
-  if(key==='read')dGoal=-46
-  if(key==='tv'||key==='eat')dGoal=-8
-  if(key==='play')dGoal=-4
+  pGoal=max(-91,min(30,x))
+  followPet()
   if(f===floor){
     statusText(key?'去'+tasks[key].label+'…':'点家具或选择动作')
-    nextWalk=T+4
     return
   }
   destination=f
@@ -104,10 +101,11 @@ window.addEventListener('keydown',e=>{
 function pick(e){
   let bounds=world.getBoundingClientRect()
   let x=(e.clientX-bounds.left)/bounds.width*W-W/2,y=(e.clientY-bounds.top)/bounds.height*H-H/2+150
+  if(phase==='idle'&&abs(x-dogX)<12&&abs(y-(pet.y-7))<8)return 'pet'
+  if(abs(x-bowlX)<9&&abs(y-(floorY(1)-4))<6)return 'bowl'
   const action=findTask(x,y)
   if(action&&y<=floorY(tasks[action].f)-14)return {action}
   if(active==='tea'&&abs(x-personX+9)<8&&abs(y-(liftY-11))<7)return {action:'tea'}
-  if(phase==='idle'&&abs(x-dogX)<12&&abs(y-(liftY-7))<8)return 'pet'
   if(action)return {action}
   for(let f=1;f<=3;f++)if(x>-106&&x<91&&y<=floorY(f)+4&&y>floorY(f)-58)return {f,x:x>40?-37:x}
 }
@@ -119,36 +117,33 @@ world.onpointermove=e=>{
 }
 world.onpointerleave=()=>{hovered=''}
 world.onclick=e=>{
-  takeOver()
   const hit=pick(e)
+  if(hit==='bowl'){feedPet();return}
+  takeOver()
   if(hit?.action){choose(hit.action);return}
   if(hit==='pet'){
-    if(active!=='sleep')think('pet','你也喜欢摸摸头呀！')
-    needs.mood=min(100,needs.mood+3)
-    heart=1.6;dGoal=dogX;nextWalk=T+4;dDir=Math.sign(personX-dogX)||1
-    statusText('汪！再陪我玩一会儿吧');note(988);setTimeout(()=>note(1318),105)
+    touchPet()
   }else if(hit)go(hit.f,hit.x)
   else if(intent)stopTask()
 }
 function approach(x,to,s){return x+Math.sign(to-x)*min(abs(x-to),s)}
 function tick(dt){
   T+=dt;lifeTick(dt);idleThought()
+  const seconds=dt
   if(demo&&autoOn())dt*=2.8
+  tickPet(seconds,dt)
   phaseTime+=dt;heart=max(0,heart-dt)
   if(['idle','board','exit'].includes(phase)){
-    let a=phase==='board'?60:pGoal,b=phase==='board'?74:dGoal
-    pDir=Math.sign(a-personX)||pDir;dDir=Math.sign(b-dogX)||dDir
+    const a=phase==='board'?60:pGoal
+    pDir=Math.sign(a-personX)||pDir
     personX=approach(personX,a,dt*settings.walkSpeed)
-    dogX=approach(dogX,b,dt*(phase==='idle'?22:settings.walkSpeed*1.15))
-    if(phase==='idle')beginTask()
-    if(personX===a&&dogX===b){
+    if(phase==='idle'&&(intent!=='play'||!pet.walking))beginTask()
+    if(personX===a&&!pet.walking){
       if(phase==='board')start('close','站稳啦，电梯要动了')
       else if(phase==='exit'){
-        pDir=1;dDir=-1;nextWalk=T+3
+        pDir=1;dDir=-1
         start('idle',['','点电视看节目','点电脑、茶杯或书架','点床睡个好觉'][floor])
         beginTask()
-      }else if(!intent&&T>nextWalk){
-        dGoal=-89+Math.random()*117;if(abs(dGoal-personX)<17)dGoal=personX+(personX>3?-23:23);nextWalk=T+5
       }
     }
   }else if(phase==='close'){
@@ -157,6 +152,7 @@ function tick(dt){
   }else if(phase==='travel'){
     const p=min(1,phaseTime/(abs(destination-floor)*settings.secondsPerFloor))
     liftY=floorY(floor)+(floorY(destination)-floorY(floor))*p*p*(3-2*p)
+    pet.y=liftY
     if(p===1){
       floor=destination;note(784);setTimeout(()=>note(1047),160)
       start('open',floor+' 楼到了')
@@ -173,17 +169,13 @@ function tick(dt){
   }
 }
 function render(){
-  outside();cabin();car(liftY)
+  outside();cabin();petProps();car(liftY)
   const y=R(liftY)-1
   const boarding=phase==='board'
   if(!active)box(personX-8,y-1,17,2,'#381d364d')
-  box(dogX-7,y-1,15,2,'#381d364d')
   if(active)showActivity(personX,y)
   else person(personX,y,pDir,personX!==(boarding?60:pGoal)&&['idle','board','exit'].includes(phase))
-  if(active==='sleep'&&dogX===dGoal&&heart===0)restingDog(dogX,y)
-  else if(active==='play')playDog(y)
-  else dog(dogX,y-(heart>1.25?4*sin((1.6-heart)*9):0),dDir,dogX!==(boarding?74:dGoal)&&['idle','board','exit'].includes(phase))
-  if(heart>0)sprite(dogX-4,y-34+heart*7,['.xx...xx.','xxxx.xxxx','xxxxxxxxx','.xxxxxxx.','..xxxxx..','...xxx...','....x....'],{x:'#ff586d'})
+  drawPet()
   if(doorRatio>0)glass(liftY,doorRatio)
   flakes();markFurniture();drawThought()
 }

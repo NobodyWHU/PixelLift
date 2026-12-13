@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Pixel Lift · 雪松小屋 · 雪镇的一天</title>
+<title>Pixel Lift · 雪松小屋 · 小狗的一天 · V0.5</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#23284d;color:#fff3dc;font-family:system-ui,"PingFang SC",sans-serif;overflow:hidden;user-select:none}
@@ -114,6 +114,24 @@ footer{bottom:max(2.1%,env(safe-area-inset-bottom));padding:6px 10px;gap:11px;fo
   .actions button{height:30px;padding:0 3px}
   .actions button canvas{display:none}
 }
+#petHud{position:absolute;white-space:nowrap;right:4%;top:calc(3vh + 68px);display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:9px;padding:12px;width:178px;font-size:13px;background:#202543f5;border:2px solid #15152d;box-shadow:inset 0 0 0 2px #78769a,0 3px #16172f;border-radius:8px}
+#petHud .petTitle{grid-column:span 2;display:flex;align-items:center;gap:7px;color:#ffda92}
+#petHud canvas{width:30px}
+#petHud strong{color:#9de9cc;font-variant-numeric:tabular-nums}
+#petHud button{padding:5px 8px;box-shadow:inset 0 0 0 1px #77749a;background:#393858;font:inherit;font-weight:600;border:0;border-radius:5px}
+#petHud button:disabled{opacity:.55;cursor:default}
+@media(max-width:1080px),(max-aspect-ratio:3/2){
+  #petHud{top:auto;right:50%;transform:translateX(50%);bottom:var(--petBottom);width:max-content;display:flex;padding:5px 10px;font-size:12px;gap:12px}
+}
+@media(max-width:480px){
+  #petHud{gap:7px;padding:6px}
+  #petHud canvas{display:none}
+  #petHud button{padding:5px}
+}
+@media(max-height:550px) and (min-width:600px){
+  #petHud{right:2%;top:63px;bottom:auto;transform:none;width:22vw;display:grid;gap:4px;padding:7px}
+  #petHud canvas{display:none}
+}
 </style>
 <main>
 <canvas id="world" aria-label="雪山中的三层木屋。点击房间或按数字 1、2、3 乘电梯，点家具开始活动，点小狗互动。"></canvas>
@@ -138,6 +156,11 @@ footer{bottom:max(2.1%,env(safe-area-inset-bottom));padding:6px 10px;gap:11px;fo
 <button class="floor" data-f="3" style="--offset:-56" aria-label="去三楼阁楼卧室"><canvas width="17" height="9"></canvas></button>
 <button class="floor" data-f="2" style="--offset:6" aria-label="去二楼工作室"><canvas width="17" height="9"></canvas></button>
 <button class="floor" data-f="1" style="--offset:68" aria-label="去一楼壁炉客厅"><canvas width="17" height="9"></canvas></button>
+<section id="petHud" aria-label="小狗状态">
+<div class="petTitle"><canvas id="petFace" width="19" height="15"></canvas><b id="petStatus">跟着你</b></div>
+<span>饥饿 <strong id="petFood"></strong></span><span>心情 <strong id="petMood"></strong></span>
+<button id="feedPet" title="给一楼的小狗食盆放粮">喂食</button><button id="callPet" title="把小狗叫回身边">召回</button>
+</section>
 <footer><div id="notice" role="status"><canvas id="paw" width="19" height="15"></canvas><b id="room">壁炉客厅</b><span id="message">点家具或选择动作</span></div>
 <div class="actions" role="group" aria-label="日常活动，再点一次结束">
 <button id="tv" aria-pressed="false" title="1 楼 · 看电视，再点一次停止"><canvas width="19" height="17"></canvas>看电视</button>
@@ -155,5 +178,6 @@ footer{bottom:max(2.1%,env(safe-area-inset-bottom));padding:6px 10px;gap:11px;fo
 <script src="src/life.js"></script>
 <script src="src/routine.js"></script>
 <script src="src/thoughts.js"></script>
+<script src="src/pet.js"></script>
 <script src="src/game.js"></script>
 </html>

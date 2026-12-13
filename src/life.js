@@ -48,10 +48,10 @@ function stopTask(){
   clearThought()
   reflect()
   if(phase==='idle'){
-    pGoal=personX;nextWalk=T+2
+    pGoal=personX;followPet(2)
     statusText(sleeping?'睡醒了，伸个懒腰':'点家具或选择动作')
   }else{
-    pGoal=-37;dGoal=-16
+    pGoal=-37
     statusText('到站后自由活动')
   }
 }
