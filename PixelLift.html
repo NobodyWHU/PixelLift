@@ -890,23 +890,44 @@ function decide(){
     if(active)statusText(reason)
   }
 }
+// 预演期间暂停实时世界的游戏时钟 T，保留活动、接管倒计时和气泡的剩余时长。
+let liveDay
+function startPreview(){
+  liveDay={
+    T,automatic,resumeAt,reason,priority,intent,active,began,queued,
+    floor,destination,phase,phaseTime,liftY,doorRatio,
+    personX,dogX,pGoal,dGoal,pDir,dDir,heart,
+    pet:{...pet},thought:{...thought},message:$('#message').textContent
+  }
+  // 从当前楼层开启新日程，避免沿用实时世界未完成的乘梯任务。
+  minute=450;needs={hunger:41,energy:87,mood:64}
+  automatic=true;resumeAt=0
+  reason=priority=intent=active='';queued=null
+  destination=floor;phase='idle';phaseTime=doorRatio=heart=0
+  liftY=floorY(floor)
+  startPetPreview()
+}
+function resumeLiveDay(){
+  // 设备时间继续向前，按新时间重评作息时仍需知道先前的优先任务。
+  minute=localMinute();needs=realStats
+  ;({T,automatic,resumeAt,reason,priority,intent,active,began,queued,
+    floor,destination,phase,phaseTime,liftY,doorRatio,
+    personX,dogX,pGoal,dGoal,pDir,dDir,heart}=liveDay)
+  Object.assign(pet,liveDay.pet)
+  Object.assign(thought,liveDay.thought,{needsPaint:true})
+  $('#thoughtText').textContent=thought.text
+  statusText(liveDay.message)
+  liveDay=null
+}
 function toggleDemo(){
   demo=!demo
-  if(demo){
-    previousMode=automatic
-    minute=450;needs={hunger:41,energy:87,mood:64}
-    automatic=true
-  }else{
-    minute=localMinute();needs=realStats;automatic=previousMode
-  }
-  reason=priority='';resumeAt=nextDecision=0
-  swapPetDay()
+  if(demo)startPreview()
+  else resumeLiveDay()
+  nextDecision=nextDisplay=0
   $('#preview').textContent=demo?'回到实时':'快进一天'
   $('#preview').setAttribute('aria-pressed',demo)
-  if(!automatic){stopTask();statusText('手动模式 · 自由活动')}
-  decide();refreshHUD()
+  decide();reflect();controls();refreshHUD()
 }
-let previousMode=true
 $('#preview').onclick=toggleDemo
 $('#auto').onclick=()=>{
   if(autoOn()){
@@ -1084,7 +1105,6 @@ function drawThought(){
 // 小狗自己决定去哪儿。主人换楼时，先跑回主人所在层，再一起乘电梯。
 function freshPetNeeds(){return {hunger:42,mood:66}}
 const livePet=freshPetNeeds()
-let savedLiveFood=false
 const pet={
   needs:livePet, mode:'follow',y:floorY(1),target:1,walking:false,
   heldUntil:5,arrived:null,food:false,exploreAfter:0,nextFloor:1,nextInvite:20,
@@ -1113,18 +1133,11 @@ function followPet(seconds=5){
   pet.heldUntil=T+seconds
   petMode('follow',floor,followGoal())
 }
-function swapPetDay(){
-  // 预演用一份新状态。返回时恢复实时数值和之前没吃完的那份粮。
-  if(demo){
-    savedLiveFood=pet.food
-    pet.needs=freshPetNeeds()
-    pet.food=false
-  }else{
-    pet.needs=livePet
-    pet.food=savedLiveFood
-  }
+function startPetPreview(){
+  pet.needs=freshPetNeeds()
+  pet.food=false;pet.y=liftY
   pet.nextInvite=T+20;pet.exploreAfter=0;pet.nextFloor=1;pet.until=0
-  if(phase==='idle')followPet()
+  followPet()
 }
 function petHUD(){
   const caption=pet.until>T?pet.message:petNames[pet.mode]
@@ -1165,7 +1178,6 @@ function touchPet(){
     pet.heldUntil=T+5
   }
   petSays('love','最喜欢你啦！')
-  statusText('汪！再陪我玩一会儿吧')
   note(988);setTimeout(()=>note(1318),105)
 }
 function petDecision(){
@@ -1271,6 +1283,19 @@ const petIcons={
   sad:['.........','.kk...kk.','.........','....k....','..kk.kk..','.k.....k.'],
   paw:['..kk.kk..','..kk.kk..','kk.....kk','kk.kkk.kk','..kkkkk..','.kkkkkkk.','.kkk.kkk.']
 }
+// 气泡随小狗位置和时间浮动，点击检测与绘制共用游戏像素坐标。
+function petBubbleRect(){
+  if(heart>0||T>=pet.until||pet.icon==='sleep')return
+  const x=R(dogX)
+  return {left:x+(x<0?11:-11)-9,top:R(pet.y)-34+R(sin(T*3)),width:19,height:16}
+}
+function hitsPet(x,y){
+  if(abs(x-dogX)<12&&abs(y-(pet.y-7))<8)return true
+  if(pet.mode!=='invite'||pet.icon!=='ball'||pet.walking)return false
+  const rect=petBubbleRect()
+  if(!rect)return false
+  return x>=rect.left&&x<rect.left+rect.width&&y>=rect.top&&y<rect.top+rect.height
+}
 function drawPet(){
   const y=R(pet.y)-1,x=R(dogX)
   box(x-7,y-1,15,2,'#381d364d')
@@ -1285,9 +1310,10 @@ function drawPet(){
       ['..kkk..','.krrrk.','krwwrrk','krwrrrk','krrrrrk','.krrrk.','..kkk..'],coat)
   }
   if(heart>0)sprite(x-5,y-31+heart*7,thoughtIcons.pet,symbolPaint)
-  if(heart>0||T>=pet.until||pet.icon==='sleep')return
-  const a=x+(x<0?11:-11),b=y-32+R(sin(T*3)),rows=petIcons[pet.icon]
-  frame(a-9,b-1,19,16,cream)
+  const rect=petBubbleRect()
+  if(!rect)return
+  const a=rect.left+9,b=rect.top+1,rows=petIcons[pet.icon]
+  frame(rect.left,rect.top,rect.width,rect.height,cream)
   box(a-2,b+14,4,2,ink);box(a-1,b+16,2,2,cream)
   sprite(a-F(rows[0].length/2),b+7-F(rows.length/2),rows,symbolPaint)
 }
@@ -1397,8 +1423,8 @@ window.addEventListener('keydown',e=>{
 })
 function pick(e){
   let bounds=world.getBoundingClientRect()
-  let x=(e.clientX-bounds.left)/bounds.width*W-W/2,y=(e.clientY-bounds.top)/bounds.height*H-H/2+150
-  if(phase==='idle'&&abs(x-dogX)<12&&abs(y-(pet.y-7))<8)return 'pet'
+  let x=(e.clientX-bounds.left)*W/bounds.width-W/2,y=(e.clientY-bounds.top)*H/bounds.height-H/2+150
+  if(phase==='idle'&&hitsPet(x,y))return 'pet'
   if(abs(x-bowlX)<9&&abs(y-(floorY(1)-4))<6)return 'bowl'
   const action=findTask(x,y)
   if(action&&y<=floorY(tasks[action].f)-14)return {action}
