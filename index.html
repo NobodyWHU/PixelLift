@@ -8,6 +8,9 @@
 body{margin:0;background:#23284d;color:#fff3dc;font-family:system-ui,"PingFang SC",sans-serif;overflow:hidden;user-select:none}
 main{height:100vh;height:100dvh;position:relative;isolation:isolate;overflow:hidden;--u:1vh;touch-action:manipulation}
 canvas{image-rendering:pixelated;display:block}
+#thought{position:absolute;top:0;left:0;pointer-events:none;image-rendering:auto}
+#thought[hidden]{display:none}
+#thoughtText{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 #world{image-rendering:pixelated;position:absolute;inset:0;width:100%;height:100%;z-index:-1}
 header{position:absolute;top:max(3vh,env(safe-area-inset-top));left:4%;right:4%;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
 #brand{width:min(41vw,28vh,274px)}
@@ -114,6 +117,8 @@ footer{bottom:max(2.1%,env(safe-area-inset-bottom));padding:6px 10px;gap:11px;fo
 </style>
 <main>
 <canvas id="world" aria-label="雪山中的三层木屋。点击房间或按数字 1、2、3 乘电梯，点家具开始活动，点小狗互动。"></canvas>
+<canvas id="thought" hidden aria-hidden="true"></canvas>
+<span id="thoughtText" role="status"></span>
 <header>
 <canvas id="brand" width="81" height="13" aria-label="Pixel Lift"></canvas>
 <div id="clock">
@@ -148,5 +153,6 @@ footer{bottom:max(2.1%,env(safe-area-inset-bottom));padding:6px 10px;gap:11px;fo
 <script src="src/cabin.js"></script>
 <script src="src/life.js"></script>
 <script src="src/routine.js"></script>
+<script src="src/thoughts.js"></script>
 <script src="src/game.js"></script>
 </html>

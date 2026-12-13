@@ -45,6 +45,7 @@ function choose(key){
 function stopTask(){
   const sleeping=active==='sleep'
   intent=active='';queued=null
+  clearThought()
   reflect()
   if(phase==='idle'){
     pGoal=personX;nextWalk=T+2
@@ -57,6 +58,7 @@ function stopTask(){
 function beginTask(){
   if(!intent||active||phase!=='idle'||floor!==tasks[intent].f||personX!==pGoal)return
   active=intent;began=T;reflect()
+  onArrival()
   statusText(autoOn()&&reason?reason:tasks[active].label+'中 · 再点结束')
   note(active==='sleep'?330:659,.42,.044)
 }

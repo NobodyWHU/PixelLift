@@ -31,6 +31,7 @@ $('#sound').onclick=async()=>{
 }
 $('#snow').onclick=()=>{
   snowing=!snowing;$('#snow').setAttribute('aria-pressed',snowing)
+  snowThought()
   note(snowing?880:587)
   statusText(snowing?'又下雪了，看看窗外吧':'雪停了，山里好安静')
 }
@@ -52,6 +53,7 @@ function resize(){
   $('main').style.setProperty('--center',originY+'px')
   pen.setTransform(1,0,0,1,W/2,H/2-150)
   $('main').style.setProperty('--u',unit+'px')
+  sizeThought(w,unit)
   scenery()
 }
 function statusText(msg){
@@ -78,6 +80,7 @@ function go(f,x=-37,key=''){
     return
   }
   phase='idle'
+  onPlan(key)
   pGoal=max(-91,min(30,x));dGoal=pGoal+(pGoal>1?-21:21)
   if(key==='sleep')dGoal=-28
   if(key==='web')dGoal=-23
@@ -120,6 +123,7 @@ world.onclick=e=>{
   const hit=pick(e)
   if(hit?.action){choose(hit.action);return}
   if(hit==='pet'){
+    if(active!=='sleep')think('pet','你也喜欢摸摸头呀！')
     needs.mood=min(100,needs.mood+3)
     heart=1.6;dGoal=dogX;nextWalk=T+4;dDir=Math.sign(personX-dogX)||1
     statusText('汪！再陪我玩一会儿吧');note(988);setTimeout(()=>note(1318),105)
@@ -128,7 +132,7 @@ world.onclick=e=>{
 }
 function approach(x,to,s){return x+Math.sign(to-x)*min(abs(x-to),s)}
 function tick(dt){
-  T+=dt;lifeTick(dt)
+  T+=dt;lifeTick(dt);idleThought()
   if(demo&&autoOn())dt*=2.8
   phaseTime+=dt;heart=max(0,heart-dt)
   if(['idle','board','exit'].includes(phase)){
@@ -181,7 +185,7 @@ function render(){
   else dog(dogX,y-(heart>1.25?4*sin((1.6-heart)*9):0),dDir,dogX!==(boarding?74:dGoal)&&['idle','board','exit'].includes(phase))
   if(heart>0)sprite(dogX-4,y-34+heart*7,['.xx...xx.','xxxx.xxxx','xxxxxxxxx','.xxxxxxx.','..xxxxx..','...xxx...','....x....'],{x:'#ff586d'})
   if(doorRatio>0)glass(liftY,doorRatio)
-  flakes();markFurniture()
+  flakes();markFurniture();drawThought()
 }
 // 切回页面时重新读取设备时间，后台不积累饥饿或扣除精力。
 let hiddenAt=0
@@ -200,4 +204,6 @@ function loop(ms){
   requestAnimationFrame(loop)
 }
 window.addEventListener('resize',resize)
-icons();controls();taskButtons();resize();refreshHUD();render();requestAnimationFrame(loop)
+icons();controls();taskButtons();resize();refreshHUD()
+snowThought()
+render();requestAnimationFrame(loop)
