@@ -82,7 +82,6 @@ function touchPet(){
     pet.heldUntil=T+5
   }
   petSays('love','最喜欢你啦！')
-  statusText('汪！再陪我玩一会儿吧')
   note(988);setTimeout(()=>note(1318),105)
 }
 function petDecision(){
@@ -188,6 +187,19 @@ const petIcons={
   sad:['.........','.kk...kk.','.........','....k....','..kk.kk..','.k.....k.'],
   paw:['..kk.kk..','..kk.kk..','kk.....kk','kk.kkk.kk','..kkkkk..','.kkkkkkk.','.kkk.kkk.']
 }
+// 气泡随小狗位置和时间浮动，点击检测与绘制共用游戏像素坐标。
+function petBubbleRect(){
+  if(heart>0||T>=pet.until||pet.icon==='sleep')return
+  const x=R(dogX)
+  return {left:x+(x<0?11:-11)-9,top:R(pet.y)-34+R(sin(T*3)),width:19,height:16}
+}
+function hitsPet(x,y){
+  if(abs(x-dogX)<12&&abs(y-(pet.y-7))<8)return true
+  if(pet.mode!=='invite'||pet.icon!=='ball'||pet.walking)return false
+  const rect=petBubbleRect()
+  if(!rect)return false
+  return x>=rect.left&&x<rect.left+rect.width&&y>=rect.top&&y<rect.top+rect.height
+}
 function drawPet(){
   const y=R(pet.y)-1,x=R(dogX)
   box(x-7,y-1,15,2,'#381d364d')
@@ -202,9 +214,10 @@ function drawPet(){
       ['..kkk..','.krrrk.','krwwrrk','krwrrrk','krrrrrk','.krrrk.','..kkk..'],coat)
   }
   if(heart>0)sprite(x-5,y-31+heart*7,thoughtIcons.pet,symbolPaint)
-  if(heart>0||T>=pet.until||pet.icon==='sleep')return
-  const a=x+(x<0?11:-11),b=y-32+R(sin(T*3)),rows=petIcons[pet.icon]
-  frame(a-9,b-1,19,16,cream)
+  const rect=petBubbleRect()
+  if(!rect)return
+  const a=rect.left+9,b=rect.top+1,rows=petIcons[pet.icon]
+  frame(rect.left,rect.top,rect.width,rect.height,cream)
   box(a-2,b+14,4,2,ink);box(a-1,b+16,2,2,cream)
   sprite(a-F(rows[0].length/2),b+7-F(rows.length/2),rows,symbolPaint)
 }
