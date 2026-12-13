@@ -1,0 +1,1642 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pixel Lift · 心声实验室 01</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#23284d;color:#fff3dc;font-family:system-ui,"PingFang SC",sans-serif;overflow:hidden;user-select:none}
+main{height:100vh;height:100dvh;position:relative;isolation:isolate;overflow:hidden;--u:1vh;touch-action:manipulation}
+canvas{image-rendering:pixelated;display:block}
+#thought{position:absolute;top:0;left:0;pointer-events:none;image-rendering:auto}
+#thought[hidden]{display:none}
+#thoughtText{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#world{image-rendering:pixelated;position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+header{position:absolute;top:max(3vh,env(safe-area-inset-top));left:4%;right:4%;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+#brand{width:min(41vw,28vh,274px)}
+nav{display:flex;gap:12px;pointer-events:auto}
+button,footer{background:#202543ed;border:2px solid #15152d;color:#fff3dc;box-shadow:inset 0 0 0 2px #78769a,0 3px #16172f;border-radius:8px}
+button{cursor:pointer;display:flex;justify-content:center;align-items:center;padding:0;transition:transform .12s}
+button:hover{transform:translateY(-2px);filter:brightness(1.18)}
+button:active{transform:translateY(2px)}
+button:focus-visible{outline:3px solid white;outline-offset:4px}
+nav button{width:clamp(38px,5.4vh,52px);aspect-ratio:1}
+nav canvas{width:58%}
+button[aria-pressed=false] canvas{opacity:.62}
+.floor{position:absolute;left:calc(50% + 98 * var(--u));top:calc(var(--center) + var(--offset) * var(--u));width:clamp(38px,23 * var(--u),85px);height:clamp(37px,16 * var(--u),58px);translate:0 -50%;border-radius:6px}
+.floor canvas{width:64%}
+.floor[aria-current=true],.floor.pending{background:#ffd17b;box-shadow:inset 0 0 0 2px #fff2bd,0 3px #833e41,0 0 22px #ffc55f80}
+.floor.pending{animation:pulse .65s infinite alternate}
+@keyframes pulse{to{filter:brightness(1.32)}}
+footer{position:absolute;bottom:max(3%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:94%;display:flex;gap:12px;align-items:center;font-size:clamp(12px,1.72vh,17px);line-height:1.5;padding:10px 19px;white-space:nowrap}
+footer canvas{width:2em}b{color:#ffd184}#message{border-left:1px solid #807791;padding-left:12px}
+@media(max-width:560px),(max-height:550px){footer{padding:8px 12px;gap:7px;font-size:12px}#message{padding-left:8px}nav{gap:8px}}
+@media(max-height:460px){footer{bottom:1%;padding:4px 12px}footer canvas{width:1.4em}header{top:2%}}
+footer{bottom:max(2.1%,env(safe-area-inset-bottom));padding:6px 10px;gap:11px;font-size:clamp(12px,1.6vh,16px)}
+#notice,.actions,.actions button{display:flex;align-items:center}
+#notice{gap:9px;padding:0 5px;min-width:18em}
+#message{padding-left:9px}
+.actions{gap:4px}
+.actions button{font:inherit;font-weight:600;gap:6px;height:clamp(33px,5.3vh,51px);padding:0 .75em;box-shadow:inset 0 0 0 1px #77749a;border:none;border-radius:5px;background:#393858}
+.actions button canvas{width:1.65em}
+.actions button.selected{background:#ffcb79;color:#422536;box-shadow:inset 0 0 0 2px #fff2c9}
+.actions button.waiting{box-shadow:inset 0 0 0 2px #ffcb79}
+.actions button[aria-pressed=false] canvas{opacity:1}
+@media(max-width:870px){
+  footer{flex-direction:column;gap:5px}
+  #notice{justify-content:center;min-width:0}
+  #notice canvas{width:1.6em}
+  .actions button{padding:0 .55em}
+}
+@media(max-width:480px){
+  .actions{width:100%}
+  footer{width:94%;padding:9px}
+  .actions button{flex:1;flex-direction:column;height:56px;gap:2px;padding:0 3px}
+  .actions button canvas{width:25px}
+}
+@media(max-height:550px){
+  footer{gap:3px;padding:4px;bottom:1%}
+  .actions button{height:29px;flex-direction:row;padding:0 6px;gap:4px}
+  #notice canvas{display:none}
+}
+#clock,.meters{display:flex;align-items:center;pointer-events:auto}
+#clock{position:absolute;left:50%;transform:translateX(-50%);gap:6px;top:0;white-space:nowrap;padding:5px 6px 5px 14px}
+#clock,.meters{background:#202543f5;border:2px solid #15152d;box-shadow:inset 0 0 0 2px #78769a,0 3px #16172f;border-radius:8px}
+#clock button{font:600 13px system-ui;color:#fff3dc;background:#464467;height:36px;padding:0 10px;box-shadow:none;border:1px solid #696789}
+#clock #auto[aria-pressed=true]{color:#9df4cf;background:#224346;border-color:#539794}
+#clock #preview{background:#ffcf7a;color:#412339;border-color:#ffe199}
+#time{font:bold 20px/1 monospace;letter-spacing:1px}
+#speed{font-size:10px;display:block;letter-spacing:1px;color:#ffce88}
+#clock>div{padding-right:4px;width:77px}
+.meters{position:absolute;top:calc(100% + 14px);left:0;width:178px;display:grid;gap:10px;padding:12px;font-size:13px}
+.meter{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.meter strong{text-align:right;width:3ch;font-variant-numeric:tabular-nums}
+.meter i{height:10px;flex:1;display:block;background:#15182e;border-radius:2px;overflow:hidden}
+.meter i:after{content:"";display:block;height:100%;width:var(--value);background:repeating-linear-gradient(90deg,transparent 0 8px,#171b385c 8px 10px),var(--color)}
+.meter i.low:after{background:#ff7d7d}
+.actions button{padding:0 .5em}
+@media(max-width:1050px){
+  footer{flex-direction:column;gap:5px}
+  #notice{min-width:0;justify-content:center}
+  #notice canvas{width:1.6em}
+  #brand{width:min(25vw,24vh)}
+}
+@media(max-width:1080px),(max-aspect-ratio:3/2){
+  header{top:12px}
+  .meters{top:58px;width:min(440px,98vw);left:50%;transform:translateX(-50%);grid-template-columns:repeat(3,1fr);padding:7px 11px;gap:12px}
+  .meter{gap:4px;font-size:12px}
+}
+@media(max-width:720px){
+  #brand{display:none}
+  header{left:2%;right:2%;justify-content:space-between}
+  #clock{position:static;transform:none;gap:3px;padding:4px 6px}
+  #clock button{font-size:12px;padding:0 5px}
+  #clock>div{width:66px}
+  nav{gap:4px}
+  nav button{width:clamp(30px,9vw,42px)}
+  .meters{top:53px;width:100%}
+  .actions button{flex:1;padding:0 5px;flex-direction:column;height:51px;gap:2px;min-width:0;font-size:12px}
+  .actions{width:100%}
+  footer{width:min(470px,97%);max-width:98%;padding:6px}
+}
+@media(max-height:550px) and (min-width:600px){
+  #brand{display:none}
+  header{top:7px;left:2%;right:2%;justify-content:space-between}
+  #clock{position:static;transform:none;padding:3px 7px}
+  .meters{left:0;top:54px;transform:none;display:grid;grid-template-columns:1fr;width:23vw;gap:6px}
+  .actions button{height:28px;flex-direction:row;flex:auto}
+  .actions button canvas{width:18px}
+  footer{width:auto;gap:1px;padding:3px 7px}
+}
+@media(max-width:360px){#clock button{font-size:11px;padding:0 3px}.actions{gap:2px}.actions button{padding:0 2px}}
+@media(min-width:1051px) and (max-width:1190px){footer{font-size:13px}}
+@media(max-width:599px) and (max-height:550px){
+  .actions button{height:30px;padding:0 3px}
+  .actions button canvas{display:none}
+}
+#petHud{position:absolute;white-space:nowrap;right:4%;top:calc(3vh + 68px);display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:9px;padding:12px;width:178px;font-size:13px;background:#202543f5;border:2px solid #15152d;box-shadow:inset 0 0 0 2px #78769a,0 3px #16172f;border-radius:8px}
+#petHud .petTitle{grid-column:span 2;display:flex;align-items:center;gap:7px;color:#ffda92}
+#petHud canvas{width:30px}
+#petHud strong{color:#9de9cc;font-variant-numeric:tabular-nums}
+#petHud button{padding:5px 8px;box-shadow:inset 0 0 0 1px #77749a;background:#393858;font:inherit;font-weight:600;border:0;border-radius:5px}
+#petHud button:disabled{opacity:.55;cursor:default}
+@media(max-width:1080px),(max-aspect-ratio:3/2){
+  #petHud{top:auto;right:50%;transform:translateX(50%);bottom:var(--petBottom);width:max-content;display:flex;padding:5px 10px;font-size:12px;gap:12px}
+}
+@media(max-width:480px){
+  #petHud{gap:7px;padding:6px}
+  #petHud canvas{display:none}
+  #petHud button{padding:5px}
+}
+@media(max-height:550px) and (min-width:600px){
+  #petHud{right:2%;top:63px;bottom:auto;transform:none;width:22vw;display:grid;gap:4px;padding:7px}
+  #petHud canvas{display:none}
+}
+#listen{width:auto;aspect-ratio:auto;align-self:stretch;padding:0 12px;font:bold 14px system-ui;background:#ffce81;color:#402334;box-shadow:inset 0 0 0 2px #ffe7b3,0 3px #331e37}
+@media(max-width:830px){#brand{display:none}header{justify-content:flex-end}#clock{position:static;transform:none;margin-right:auto}}
+@media(max-width:480px){#listen{padding:0 6px;font-size:12px}#clock>div{width:46px}#clock #speed{letter-spacing:0}#time{font-size:15px}#clock button{padding:0 3px}}
+@media(max-width:375px){#clock #speed{display:none}#clock>div{width:38px}#time{font-size:12px}#clock button{font-size:10px}#listen{font-size:10px;padding:0 3px}nav{gap:2px}nav button{width:26px}}
+#lesson{width:min(430px,94vw);max-height:92dvh;overflow:auto;border:3px solid #191936;border-radius:15px;box-shadow:inset 0 0 0 2px #78769a,0 6px #11112b;color:#fff3dc;background:#262a4b;padding:20px 22px;font:14px/1.6 system-ui;user-select:text}
+#lesson::backdrop{background:#111632a8}
+#lesson h1{font-size:22px;margin:6px 0}
+#lesson p{margin:0 0 12px;color:#d5d6ef}
+#lesson .labBar,#lesson .labTop,#lesson .voices{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#lesson .labTop{font:bold 13px monospace;letter-spacing:2px;color:#ffce81}
+#lesson button{background:#424669;font:600 14px system-ui;padding:8px 13px;border:1px solid #72779e;box-shadow:0 2px #191936;white-space:nowrap}
+#lesson #labClose{font:20px monospace;padding:2px 8px}
+#lesson .voices button{flex:1}
+#lesson .voices [aria-pressed=true]{background:#285057;border-color:#88d8c5;color:#bafbec}
+#lesson textarea,#lesson input{display:block;width:100%;font:14px/1.6 system-ui;resize:vertical;background:#181c38;color:#fff4d9;border-radius:8px;padding:9px 12px;margin:10px 0;border:1px solid #717495;user-select:text}
+#lesson label{display:block;margin-top:16px;font-weight:bold}
+#lesson #speak{background:#ffce81;color:#402334;flex:1}
+#copyState,#labHelp{font-size:12px;color:#b1e6dc}
+#labHelp{margin-top:12px}
+</style>
+<main>
+<canvas id="world" aria-label="雪山中的三层木屋。点击房间或按数字 1、2、3 乘电梯，点家具开始活动，点小狗互动。"></canvas>
+<canvas id="thought" hidden aria-hidden="true"></canvas>
+<span id="thoughtText" role="status"></span>
+<header>
+<canvas id="brand" width="81" height="13" aria-label="Pixel Lift"></canvas>
+<div id="clock">
+<div><time id="time"></time><small id="speed"></small></div>
+<button id="auto" aria-pressed="false">自动生活</button>
+<button id="preview" aria-pressed="false" title="从早上 07:30 开始模拟，4 分钟走完一天，独立于实时状态">快进一天</button>
+</div>
+<div class="meters" aria-label="角色状态"><div class="meter" title="饥饿（0–100）">饥饿<i id="hungerBar" style="--color:#ffc175"></i><strong id="hunger"></strong></div>
+<div class="meter" title="精力（0–100）">精力<i id="energyBar" style="--color:#71ddca"></i><strong id="energy"></strong></div>
+<div class="meter" title="心情（0–100）">心情<i id="moodBar" style="--color:#f69db8"></i><strong id="mood"></strong></div>
+</div>
+<nav>
+<button id="listen">心声</button>
+<button id="snow" aria-pressed="true" title="切换飘雪" aria-label="切换飘雪"><canvas width="13" height="13"></canvas></button>
+<button id="sound" aria-pressed="false" title="切换音乐与音效" aria-label="切换音乐与音效"><canvas width="13" height="13"></canvas></button>
+</nav>
+</header>
+<button class="floor" data-f="3" style="--offset:-56" aria-label="去三楼阁楼卧室"><canvas width="17" height="9"></canvas></button>
+<button class="floor" data-f="2" style="--offset:6" aria-label="去二楼工作室"><canvas width="17" height="9"></canvas></button>
+<button class="floor" data-f="1" style="--offset:68" aria-label="去一楼壁炉客厅"><canvas width="17" height="9"></canvas></button>
+<section id="petHud" aria-label="小狗状态">
+<div class="petTitle"><canvas id="petFace" width="19" height="15"></canvas><b id="petStatus">跟着你</b></div>
+<span>饥饿 <strong id="petFood"></strong></span><span>心情 <strong id="petMood"></strong></span>
+<button id="feedPet" title="给一楼的小狗食盆放粮">喂食</button><button id="callPet" title="把小狗叫回身边">召回</button>
+</section>
+<footer><div id="notice" role="status"><canvas id="paw" width="19" height="15"></canvas><b id="room">壁炉客厅</b><span id="message">点家具或选择动作</span></div>
+<div class="actions" role="group" aria-label="日常活动，再点一次结束">
+<button id="tv" aria-pressed="false" title="1 楼 · 看电视，再点一次停止"><canvas width="19" height="17"></canvas>看电视</button>
+<button id="web" aria-pressed="false" title="2 楼 · 上网，再点一次停止"><canvas width="19" height="17"></canvas>上网</button>
+<button id="tea" aria-pressed="false" title="2 楼 · 喝茶，再点一次停止"><canvas width="19" height="17"></canvas>喝茶</button>
+<button id="read" aria-pressed="false" title="2 楼 · 读书，再点一次停止"><canvas width="19" height="17"></canvas>读书</button>
+<button id="eat" aria-pressed="false" title="1 楼 · 吃三明治"><canvas width="19" height="17"></canvas>吃饭</button>
+<button id="play" aria-pressed="false" title="1 楼 · 陪狗狗玩球"><canvas width="19" height="17"></canvas>玩球</button>
+<button id="sleep" aria-pressed="false" title="3 楼 · 睡觉，再点一次停止"><canvas width="19" height="17"></canvas>睡觉</button>
+</div></footer>
+</main>
+<dialog id="lesson" aria-labelledby="labTitle">
+  <div class="labTop"><span>PIXEL LIFT　/　01</span><button id="labClose" aria-label="回到小屋">×</button></div>
+  <h1 id="labTitle">这一刻，我在想什么？</h1>
+  <p>小屋已暂停。选一种性格，把下方提示词发给 ChatGPT。</p>
+  <div class="voices" role="group" aria-label="角色性格">
+    <button id="soft" aria-pressed="true">温柔细腻</button>
+    <button id="wry" aria-pressed="false">俏皮爱吐槽</button>
+  </div>
+  <textarea readonly id="promptText" aria-label="给模型的提示词" rows="6"></textarea>
+  <div class="labBar"><button id="copyPrompt">复制提示词</button><span id="copyState" role="status"></span></div>
+  <label for="answer">把模型的回答贴回来</label>
+  <input type="text" id="answer" autocomplete="off" placeholder="一句心声，最多 18 个字">
+  <div class="labBar"><button id="sample">填入离线示例</button><button id="speak">显示气泡</button></div>
+  <div id="labHelp" role="status">页面不会自动联网，离线示例使用预设台词。</div>
+</dialog>
+
+<script>
+// 所有画笔使用游戏像素，原点在画面顶部中央。
+const $=s=>document.querySelector(s), world=$('#world')
+let pen=world.getContext('2d'), W,H,T=0
+const {round:R,sin,cos,abs,max,min,floor:F}=Math
+const ink='#261c36', cream='#fff0c8', gold='#ffc75d'
+function box(x,y,w,h,c){
+  pen.fillStyle=c
+  pen.fillRect(R(x),R(y),R(w),R(h))
+}
+function line(x,y,u,v,c,w=1){
+  let n=max(abs(u-x),abs(v-y),1)
+  for(let i=0;i<=n;i++)box(x+(u-x)*i/n,y+(v-y)*i/n,w,w,c)
+}
+function sprite(x,y,rows,colors,flip=false){
+  rows.forEach((row,i)=>[...row].forEach((k,j)=>{
+    if(colors[k])box(x+(flip?row.length-1-j:j),y+i,1,1,colors[k])
+  }))
+}
+function random(seed){
+  return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+}
+function glow(x,y,r,c){
+  let g=pen.createRadialGradient(x,y,0,x,y,r)
+  g.addColorStop(0,c);g.addColorStop(1,'transparent')
+  box(x-r,y-r,2*r,2*r,g)
+}
+function grad(y,h,...colors){
+  const g=pen.createLinearGradient(0,y,0,y+h)
+  colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c))
+  return g
+}
+function onCanvas(el,draw){
+  const old=pen;pen=el.getContext('2d')
+  pen.clearRect(0,0,el.width,el.height);draw();pen=old
+}
+const letters={
+ P:[30,17,17,30,16,16,16],I:[31,4,4,4,4,4,31],X:[17,17,10,4,10,17,17],
+ E:[31,16,16,30,16,16,31],L:[16,16,16,16,16,16,31],F:[31,16,16,30,16,16,16],
+ T:[31,4,4,4,4,4,4],1:[4,12,20,4,4,4,31],2:[14,17,1,6,8,16,31],3:[30,1,1,14,1,1,30]
+}
+function textPixels(s,x,y,c){
+  for(const k of s){
+    letters[k]?.forEach((bits,i)=>{for(let j=0;j<5;j++)if(bits&(16>>j))box(x+j,y+i,1,1,c)})
+    x+=k===' '?4:7
+  }
+}
+onCanvas($('#brand'),()=>{
+  for(let x=-1;x<2;x++)for(let y=-1;y<3;y++)textPixels('PIXEL LIFT',15+x,2+y,'#1d1b39')
+  textPixels('PIXEL LIFT',15,3,'#d98054');textPixels('PIXEL LIFT',15,2,cream)
+  for(let i=0;i<5;i++){box(5-i,1+i,i*2+1,1,gold);box(5-i,11-i,i*2+1,1,'#ff9172')}
+})
+function icons(){
+  onCanvas($('#snow canvas'),()=>{
+    for(let i=0;i<6;i++){
+      let a=i*Math.PI/3
+      line(6,6,6+R(6*sin(a)),6+R(6*cos(a)),'#c9faff')
+      for(let d of [-1,1])line(6+R(3*sin(a)),6+R(3*cos(a)),6+R(5*sin(a+d*.36)),6+R(5*cos(a+d*.36)),'#c9faff')
+    }
+  })
+  onCanvas($('#sound canvas'),()=>{
+    box(4,2,1,9,cream);box(11,1,1,9,cream);box(1,9,4,3,cream);box(8,8,4,3,cream)
+    box(4,2,4,3,cream);box(8,1,4,3,cream)
+    if(!music)line(1,1,11,11,'#f78471',2)
+  })
+}
+const dogHead=['..bb.....bb..','.baabbbbbbba.','baaaawwwaaabb','baaawwwwaaaab','bbawwwwwwaabb','.bbwkwwwkwbb.','..bwwwwwwwb..','..bwwwkwwwb..','...bwwtwwb...','....bbbbb....']
+const fur={a:'#c3763d',w:'#fff5da',b:'#533235',k:'#22172e',t:'#ed6c64'}
+onCanvas($('#paw'),()=>sprite(3,3,dogHead,fur))
+function dog(x,y,dir,walk,mood=75){
+  let step=walk&&sin(T*16)>0?1:0, sign=dir>0?1:-1
+  x=R(x);y=R(y)
+  line(x-5*sign,y-6,x-9*sign,y-(mood<35?4:9)+R((mood>=60?2:1)*sin(T*(mood>=60?15:5))),fur.b,2)
+  for(let s of [-1,1]){box(x+s*4-1+s*step,y-4,3,4,ink);box(x+s*4-1+s*step,y-4,2,3,fur.w)}
+  box(x-6,y-9-step,13,7,fur.b);box(x-5,y-8-step,11,5,fur.w)
+  box(x-sign*4-1,y-8-step,3,3,fur.a);box(x+sign*3-2,y-6-step,6,2,'#e14643')
+  sprite(x+sign*4-6,y-14-step,dogHead,fur,dir<0)
+}
+const coat={k:ink,r:'#b83548',o:'#f36a50',y:gold,w:cream,b:'#633031',p:'#ffbb86',d:'#284162',t:'#3d9b94',l:'#79d6bf'}
+function person(x,y,dir,walk){
+  const step=walk?R(sin(T*13)):0
+  x=R(x);y=R(y)
+  for(let s of [-1,1]){
+    box(x-2+s*(3+step),y-7,4,7,ink);box(x-1+s*(3+step),y-7,2,4,coat.d)
+    box(x-1+s*(3+step),y-2,3,1,coat.b)
+  }
+  sprite(x-8,y-29-abs(step),hero,coat,dir<0)
+}
+const hero=[
+    '....kkk.........','...kwwwk........','...kwwwkkkkk....','....kkoooorrk...','...kooooooorrk..',
+    '..kroooyoooyrk..','..krooooooorrk..','.kkkkkkkkkkkkkk.','.kwwwwwwwwwwwyk.','.kyyyyyyyyyyyyk.',
+    '..kbbbbbpppbkk..','..kbbbpppppppk..','..kbbpppkppkpk..','..kbppppkppkpk..','..kbppoppppppk..',
+    '...kkpppppppk...','...krrrrrrrrk...','..krooooooork...','..kttrrlttttk...','.kltkrrotykttk..',
+    '.kttkrrottkttk..','.kttkyytttkppk..','.kppkttttykkkk..','..kkkdddddkk....','....kkkkkkk.....'
+  ]
+
+</script>
+<script>
+// 远景只在窗口大小改变时重画。雪花和星光单独动画。
+const still=document.createElement('canvas')
+const snowWhite='#f9f0ff'
+function pine(x,y,h,style=0){
+  const [dark,mid,light,snow]=[
+    ['#242545','#30395a','#737ea9','#b5c4e4'],
+    ['#394470','#53648a','#94acd2','#dce6fa'],
+    ['#18203c','#253154','#6376a4','#c6dbfa'],
+    ['#1b3b42','#25605a','#40816a','#72aa7c']
+  ][style]
+  box(x-h*.045,y-h*.55,h*.09,h*.55,dark)
+  const rand=random(R(x*y))
+  for(let i=0;i<5;i++){
+    let w=h*(.085+i*.035), top=y-h+h*i*.13
+    for(let j=0;j<w;j++){
+      let l=R(w-j), a=R(top+j*1.4)
+      box(x-j,a,j*2+1,2,j>w*.68?dark:mid)
+      if(j<w*.66){
+        box(x-j,a,j+1,2,light)
+        if(j<w*.48)box(x-j,a,j*.9+1,2,snow)
+      }
+      if(rand()<.32)box(x-j,a+1,2,h*.05,light)
+      if(l%4===0)box(x+j,a,2,h*.03,mid)
+    }
+  }
+}
+function mountain(x,y,h,s){
+  const rand=random(x+87), w=h*1.25
+  let ridge=0
+  for(let j=-w;j<w;j++){
+    let p=j/w
+    ridge=ridge*.89+(rand()-.5)*3
+    let a=R(y+h*(abs(p)*.86+abs(sin(p*10))*.064+sin(p*25)*.026)+ridge)
+    let snow=max(0,1-abs(p)*2.1)*h*(.24+sin(p*48)*.09+cos(p*24)*.12)
+    const shine=p<0?sin(p*18)<.58:sin(p*21)<-.68
+    let colors=s?['#6975a3','#888fba','#b4b6da','#ffdbdc']:['#9c91b7','#c6abc6','#edd4df','#ffe9dc']
+    box(x+j,a,1,h*1.7,colors[+shine])
+    box(x+j,a,1,snow+2,colors[2+(+shine)])
+    if(rand()<.12)box(x+j,a+snow+3,2,4,colors[2])
+  }
+}
+function cottage(x,y,r){
+  box(x-10,y-13,21,14,'#51405a');box(x-10,y-14,21,4,ink)
+  box(x+4,y-24,4,10,ink)
+  for(let j=0;j<13;j++){
+    box(x-j,y-25+j,j*2+1,2,'#6f5164')
+    box(x-j-1,y-27+j,3,4,snowWhite);box(x+j-1,y-27+j,3,4,'#b6c8ed')
+  }
+  for(let i of [-6,1,6]){box(x+i-1,y-9,3,5,gold);glow(x+i,y-6,8,'#ff964787')}
+  box(x-13,y,26,2,'#97a2ca')
+  for(let i=0;i<4;i++)box(x+6+i*2,y-27-i*4,3+r(),3,'#ffe4ec99')
+}
+function scenery(){
+  still.width=W;still.height=H
+  onCanvas(still,()=>{
+    pen.translate(W/2,(H-300)/2)
+    const r=random(47), left=-W/2,top=(300-H)/2
+    const palettes={
+      dawn:['#565589','#b189b4','#ffae92','#ffe8b5'],
+      day:['#376fa8','#74b8e5','#c8e5ff','#fff5e5'],
+      dusk:['#20214d','#484c88','#997eb0','#f49da2','#ffceab'],
+      night:['#11142e','#232651','#423e75','#78649c']
+    }
+    const sun=sky==='day'||sky==='dawn'
+    box(left,top,W,H,grad(top,177-top,...(palettes[sky]||palettes.dusk)))
+    pen.globalAlpha=sun?0:1
+    for(let i=0;i<W*(100-top)/240;i++){
+      let x=left+r()*W,y=top+r()*(120-top)
+      box(x,y,1,1,r()<.5?'#ffe6bd':'#afaeda')
+      if(i%17===0){box(x-1,y,3,1,'#fff5d5');box(x,y-1,1,3,'#fff5d5');glow(x,y,6,'#ffdae78a')}
+    }
+    pen.globalAlpha=1
+    let moon=-min(175,W*.35), my=sky==='dawn'?89:sky==='day'?56:min(57,top+68)
+    glow(moon,my,47,sun?'#ffed9dab':'#ffd5c442')
+    for(let i=-15;i<=15;i++)for(let j=-15;j<=15;j++)
+      if(i*i+j*j<213&&(sun||(i-6)**2+(j+5)**2>173))box(moon+i,my+j,1,1,'#fff0c9')
+    for(let i=0;i<38;i++){
+      let x=r()*W+left,y=83+r()*64
+      box(x,y,12+r()*55,1+r()*2,'#ffd2cc45');box(x+12,y-2,10+r()*12,2,'#ffd2cc45')
+    }
+    for(let x=left-30;x<W/2+100;x+=65)mountain(x,106+r()*28,83,0)
+    for(let x=left-30;x<W/2+110;x+=107)mountain(x,103+r()*38,106,1)
+    for(let i=0;i<W;i++)box(i+left,179+sin(i*.032)*9+r()*5,1,88,'#626c9b')
+    for(let j=0;j<2;j++)for(let i=left-8;i<W/2+15;i+=3+r()*6)pine(i,202+j*20+6*sin(i*.04),16+r()*38,1-j)
+    box(left,211,W,H,'#a9bcdf')
+    for(let i=left-10;i<W/2+35;i+=34+r()*38)cottage(i,219+r()*8,r)
+    for(let i=left;i<W/2;i++)box(i,229+sin(i*.053)*3,1,50,'#d3daf5')
+    for(let s of [-1,1]){
+      for(let i=188;i<W/2+48;i+=25+r()*20)pine(i*s,251+r()*9,68+r()*69,2)
+      pine(s*154,253,83,1);pine(s*132,259,51,0)
+    }
+    for(let i=left;i<W/2;i++){
+      let a=R(253+4*sin(i*.041))
+      box(i,a,1,H,'#a8b4d9');box(i,a,1,7,'#e5e8fc');box(i,a,1,2,'#fff5fc')
+    }
+    for(let i=0;i<W*.4;i++)box(left+r()*W,261+r()*(45-top),2+r()*8,1,'#8c9ac9')
+    for(let s of [-1,1]){
+      for(let i=118;i<W/2+7;i+=17){box(s*i-2,248,4,16,ink);box(s*i-3,247,6,3,snowWhite)}
+      box(s>0?117:left,253,W/2-117,3,'#46344a')
+      box(s>0?117:left,252,W/2-117,1,snowWhite)
+      for(let i=172;i<W/2+70;i+=51)pine(s*i,303+r()*30,67+r()*55,2)
+    }
+    box(-117,259,221,4,'#7784b3')
+    for(let j=0;j<2;j++){
+      let x=j?143:-126
+      box(x-1,218,3,45,ink);box(x-3,258,7,5,ink)
+      box(x-5,208,11,15,ink);box(x-3,210,7,10,gold);box(x,210,1,10,'#ae6657')
+      box(x-7,207,15,3,ink);box(x-6,205,13,3,snowWhite);box(x-3,203,7,3,snowWhite)
+      glow(x,215,24,'#ffac4da3')
+    }
+    if(sky==='night')box(left,top,W,H,'#13134166')
+    box(left,258,W,H/2,grad(258,56-top,'#21254600','#171a3dcf'))
+  })
+}
+let snowing=true
+function outside(){
+  pen.drawImage(still,-W/2,(300-H)/2)
+  for(let i=0;i<11;i++){
+    let v=(T*6+i*3)%33
+    pen.globalAlpha=(1-v/33)*.6
+    box(-72+v*.6+sin(i+T)*2,39-v,5+v*.26,5,'#f4dbfb')
+  }
+  pen.globalAlpha=1
+}
+function flakes(){
+  if(!snowing)return
+  let r=random(5)
+  for(let i=0;i<W*H/365;i++){
+    const speed=6+r()*16,x=(r()*W+T*speed*.26)%W-W/2+4*sin(T+i),y=(r()*H+T*speed)%H+(300-H)/2
+    if(abs(x)<110&&y>43&&y<256&&i%10)continue
+    box(x,y,i%12?1:2,i%12?1:2,i%3?'#ffffffa3':'#ffffffff')
+  }
+}
+
+</script>
+<script>
+const wood='#8e5044',beam='#513040',plank='#d68a5d'
+const floorY=f=>249-(f-1)*62
+function frame(x,y,w,h,c,border=ink){
+  box(x,y,w,h,border);box(x+1,y+1,w-2,h-2,c)
+}
+function bulbs(x,y,n,dx){
+  const colors=['#ff746b','#ffdd79','#5ae0bf','#ff9955']
+  for(let i=0;i<=n;i++){
+    let a=x+i*dx,b=y+R(4*abs(sin(i*Math.PI/6)))
+    if(i)line(a-dx,y+R(4*abs(sin((i-1)*Math.PI/6))),a,b,ink)
+    box(a,b,1,3,ink);box(a-1,b+2,3,3,colors[i%4]);box(a,b+2,1,2,cream)
+    glow(a,b+3,7+sin(i+T*2)*2,colors[i%4]+'80')
+  }
+}
+function windowPane(x,y,w,h){
+  frame(x-2,y-2,w+4,h+4,wood);frame(x,y,w,h,sky==='day'?'#88beed':sky==='dawn'?'#ffa694':grad(y,h,'#232148','#505594','#b298c5'))
+  if(snowing)for(let i=0;i<16;i++)box(x+2+(i*19)%(w-3),y+2+(i*23+T*3)%(h-3),1,1,'#e1dbff')
+  for(let i=2;i<w-2;i+=6)pine(x+i,y+h-1,5+3*cos(i),0)
+  box(x+R(w/2)-1,y,2,h,beam);box(x,y+R(h*.43),w,2,beam)
+  box(x-4,y+h,w+8,3,beam);box(x-3,y+h,w+6,1,plank)
+}
+function pendant(x,y){
+  box(x,y,1,10,ink)
+  for(let i=0;i<5;i++)box(x-2-i,y+9+i,5+2*i,1,'#a5443c')
+  box(x-7,y+14,15,2,ink);box(x-5,y+15,11,2,gold);box(x-2,y+16,5,3,cream)
+  glow(x,y+18,29,'#ffb13db0')
+}
+function tree(x,y){
+  frame(x-6,y-9,13,9,wood);pine(x,y-2,43,3)
+  for(let i=0;i<15;i++){
+    let a=x+sin(i*4)*(.5*i+1),b=y-36+i*1.9
+    box(a,b,2,2,['#fff5a4','#f5533e','#ffa368'][i%3]);glow(a,b,4,'#ffad4666')
+  }
+  box(x-1,y-48,3,9,gold);box(x-4,y-45,9,3,gold);box(x-1,y-45,3,3,cream)
+  glow(x,y-44,12,'#ffb952a1')
+  for(let i=0;i<3;i++){
+    let l=x-13+i*10,h=[7,5,9][i]
+    frame(l,y-h,10,h,['#d54546','#38998b','#da544e'][i])
+    box(l+4,y-h,2,h,gold);box(l+1,y-h+2,8,1,gold);box(l+3,y-h-2,4,2,gold)
+  }
+}
+function fireplace(x,y){
+  frame(x,y-51,34,51,'#a35244')
+  for(let i=0;i<10;i++){
+    box(x+1,y-5-i*5,32,1,'#6d3c41')
+    for(let j=0;j<3;j++)box(x+5+j*10+i%2*4,y-5-i*5,1,5,'#6d3c41')
+  }
+  frame(x-3,y-32,40,6,plank);frame(x+4,y-21,26,21,beam);box(x+6,y-19,22,19,ink)
+  for(let i=0;i<11;i++){
+    let h=R(6+5*sin(i*3+T*6)+6*sin(i*.3))
+    box(x+6+i*2,y-h,2,h,'#eb4532');box(x+6+i*2,y-h*.62,2,h*.62,'#ff972c');box(x+6+i*2,y-h*.34,2,h*.34,'#fff285')
+  }
+  glow(x+17,y-8,29+sin(T*6)*2,'#ff7819c2')
+  box(x+5,y-3,24,3,beam)
+  for(let i of [2,25]){
+    box(x+i,y-25,5,8,'#e23e40');box(x+i-1,y-26,7,3,cream);box(x+i-2,y-19,7,4,'#db3c47')
+  }
+  television(x+1,y-53)
+}
+function study(y){
+  for(let j=0;j<3;j++){
+    frame(-99,y-43+j*14,29,15,beam)
+    for(let i=0;i<6;i++){
+      let h=7+(i*11+j*7)%6
+      box(-96+i*4,y-30+j*14-h,3,h,['#518e85','#efaa59','#b44250','#b87661','#8a788f'][(i+j)%5])
+      box(-96+i*4,y-29+j*14-h,3,1,cream)
+    }
+  }
+  windowPane(-58,y-47,42,25);pendant(15,y-54)
+  frame(-62,y-17,64,5,plank)
+  for(let x of [-59,-5])frame(x,y-13,5,13,wood)
+  box(-36,y-23,4,6,ink);frame(-49,y-37,30,18,ink)
+  box(-47,y-35,26,13,grad(y-35,13,'#374384','#5ab4ba'))
+  for(let i=0;i<6;i++)box(-44+i%2*2,y-33+i*1.8,5+i%3*4,1,i%2?'#84ece0':'#ffc78c')
+  glow(-34,y-29,18,'#52d2ff3a')
+  if(active==="web")browserScreen(-47,y-35)
+  if(active!=="tea")cup(-12,y-23,T)
+  frame(15,y-13,16,13,'#bb674c')
+  for(let i=0;i<5;i++){
+    line(23,y-13,12+i*5,y-24-6*sin(i*.8),'#277063',2)
+    box(10+i*5,y-26-6*sin(i*.8),5,6,i%2?'#75b36b':'#49865b')
+  }
+}
+function bedroom(y){
+  windowPane(-31,y-48,45,28)
+  if(active!=='sleep')pendant(-44,y-54)
+  else {box(-44,y-54,1,12,ink);box(-49,y-43,11,5,beam)}
+  frame(-99,y-28,6,28,wood);frame(-97,y-17,58,14,wood)
+  box(-96,y-17,54,9,cream);frame(-94,y-23,18,8,'#fff1cc',wood)
+  frame(-77,y-20,38,16,'#b53949')
+  for(let i=0;i<4;i++)box(-73+9*i,y-19,3,14,'#df5950')
+  box(-76,y-15,36,2,'#f89169');box(-77,y-20,6,16,cream)
+  frame(-88,y-48,19,16,plank);box(-85,y-45,13,10,'#364068')
+  box(-77,y-43,3,3,gold);pine(-82,y-35,9,3)
+  frame(17,y-16,17,16,wood);box(23,y-11,4,2,gold)
+  box(24,y-25,2,10,ink);box(19,y-29,12,7,active==='sleep'?wood:gold);box(18,y-23,14,2,active==='sleep'?beam:cream)
+  if(active!=='sleep')glow(25,y-23,19,'#ffaf3696')
+}
+function roomArt(f){
+  const y=floorY(f)
+  box(-105,y-56,148,56,[null,'#cd7850','#8e6157','#b96248'][f])
+  for(let i=0;i<17;i++){
+    let x=-104+i*9
+    box(x,y-56,1,56,'#39172f33');box(x+1,y-56,1,56,'#ffc5703d')
+    box(x+4,y-51+i*17%42,1,4,'#773d3e66')
+  }
+  box(-105,y-56,147,8,grad(y-56,8,'#3a182d9c','#3a182d00'))
+  box(-105,y-6,147,7,beam);box(-105,y-5,147,6,plank)
+  if(f===1){
+    tree(-86,y);windowPane(-58,y-47,34,24)
+    frame(-63,y-20,46,19,'#186067');frame(-61,y-18,41,11,'#478579')
+    frame(-61,y-11,41,8,'#63a78b');frame(-65,y-13,7,13,'#286461');frame(-23,y-13,7,13,'#286461')
+    box(-54,y-17,9,8,'#ffb858');box(-53,y-15,7,2,cream)
+    fireplace(0,y)
+  }else if(f===2)study(y)
+  else bedroom(y)
+  if(active==='sleep')box(-104,y-55,144,55,f===3?'#241d53b0':'#15144082')
+  if(f===1&&active==='tv')box(-104,y-55,104,55,'#241d534a')
+  box(-105,y,148,7,ink);box(-105,y,148,2,'#f9b574');box(-105,y+2,148,3,wood)
+  for(let i=0;i<8;i++)box(-99+i*19,y+2,1,3,beam)
+}
+function cabin(){
+  box(-111,61,203,199,ink)
+  box(47,65,39,187,'#35304a')
+  for(let x of [50,80]){
+    box(x,65,3,186,'#73647a');box(x,65,1,186,'#b69d99')
+  }
+  for(let f=1;f<=3;f++){
+    const y=floorY(f)
+    roomArt(f)
+    frame(55,y-39,23,33,'#24243e');box(66,y-38,1,31,'#524860')
+    box(47,y,40,4,ink);box(47,y,40,1,'#a57664')
+    box(46,y-23,3,5,gold)
+  }
+  for(let x of [-111,40,85]){
+    frame(x,64,7,191,wood);box(x+1,65,2,188,plank)
+    for(let j=0;j<=3;j++)frame(x-1,63+j*62,9,6,beam)
+  }
+  frame(-78,36,15,26,'#9b4945');frame(-80,35,19,6,'#663849');box(-81,33,21,4,snowWhite)
+  for(let i=-108;i<=108;i++){
+    let y=R(38+abs(i)*.20)
+    box(i-10,y,1,67-y,ink);box(i-10,y+2,1,62-y,'#724052')
+    for(let j=y+6;j<61;j+=5)box(i-10,j,1,2,'#9e5360')
+    box(i-10,y-4,1,7+R(1.2*cos(i*.28)),'#bac7e3');box(i-10,y-5,1,6,snowWhite)
+    if(i%13===0)box(i-10,y+1,2,3+(i*i)%7,'#d7e3fa')
+  }
+  frame(-119,61,219,7,beam);box(-118,61,217,2,plank)
+  bulbs(-110,65,18,11)
+  box(-115,255,211,5,beam);box(-115,255,211,2,wood)
+  for(let j=0;j<7;j++){
+    box(-118+j*35,257,18,3,snowWhite);box(-121+j*35,259,25,2,'#e5e8fc')
+  }
+}
+function car(y){
+  const x=49
+  frame(x,y-49,36,51,'#387283','#19223a');box(x+2,y-46,32,45,grad(y-46,46,'#ffc975','#c47c65','#78455c'))
+  box(x+6,y-45,24,2,cream);glow(67,y-41,16,'#ffdd72b3')
+  for(let i of [51,80])box(i,y-45,3,44,beam)
+  box(x+1,y-2,34,3,gold)
+}
+function glass(y,closed){
+  for(let s of [-1,1]){
+    let w=R(closed*16),a=s<0?51:83-w
+    if(w>1){
+      box(a,y-45,w,43,'#88bacc40')
+      box(a,y-45,1,43,beam);box(a+w-1,y-45,1,43,beam)
+      box(a+1,y-44,1,41,'#d7faff99')
+      if(w>9)line(a+3,y-32,a+8,y-37,'#ffffff77')
+    }
+  }
+}
+
+</script>
+<script>
+// 家具的楼层、站位、可点击区域及正在进行的动作。
+const tasks={
+  eat:{f:1,x:-39,label:'吃饭',zones:[]},
+  play:{f:1,x:-55,label:'玩球',zones:[]},
+  tv:   {f:1,x:-36,label:'看电视',zones:[[0,195,35,217],[-66,228,-17,248]]},
+  web:  {f:2,x:-54,label:'上网',zones:[[-51,148,-19,170]]},
+  tea:  {f:2,x:0,label:'喝茶',zones:[[-18,151,5,173]]},
+  read: {f:2,x:-78,label:'读书',zones:[[-100,142,-69,186]]},
+  sleep:{f:3,x:-68,label:'睡觉',zones:[[-100,96,-38,124]]}
+}
+let intent='',active='',began=0,hovered=''
+const elapsed=()=>T-began
+const symbolPaint={k:ink,w:cream,y:gold,t:'#63dac7',b:'#6396e0',r:'#f47565',m:'#b2bbf3',d:'#494369'}
+const symbols={
+  eat:['...kkkkkkk...','..kyyyyyyyk..','.kyywywyywyk.','kyyyyyyyyyyyk','kkkkkkkkkkkkk','ktttttttttttk','.krrrrrrrrrk.','kyyyyyyyyyyyk','.kkkkkkkkkkk.'],
+  play:['....kkkkk....','..kkrrrrrkk..','.krwwwrrrrrk.','.krwrrrwwwrk.','krrrrrwwrrrrk','krrrwwwrrrrrk','krrwwrrrrrrrk','.kwwrrrrrrrk.','.krrrrrrrrrk.','..kkrrrrrkk..','....kkkkk....'],
+  tv:['...k.....k...','....k...k....','.....k.k.....','kkkkkkkkkkkkk','kbbbbbbbbbyyk','kbwwbbbbbbrrk','kbbbbbyybbddk','kbttttyyttddk','kbttttttttddk','kkkkkkkkkkkkk','..kk.....kk..'],
+  web:['kkkkkkkkkkkkk','ktttttttttttk','kbwwwwbbbbbbk','kbbbbbbbbbbbk','kbwwwwwwwbbbk','kbbbbbbbbbbbk','kkkkkkkkkkkkk','.....kmk.....','...kkkkkkk...','.kwwwwwwwwwk.'],
+  tea:['....w..w.....','...w..w......','....w..w.....','.............','kkkkkkkkkk...','kyyyyyyyykkkk','kwwwwwwwwk..k','kwwwwwwwwkkkk','.kwwwwwwk....','..kkkkkk.....','kkkkkkkkkkk..'],
+  read:['.kkkkk.kkkkk.','krwwwwkwwwwrk','krwwwwkwwwwrk','krwmmwkwmmwrk','krwwwwkwwwwrk','krwmmwkwmmwrk','krwwwwkwwwwrk','krrrrrkrrrrrk','.kkkkkykkkkk.'],
+  sleep:['.........yyy.','........yyy..','........yyyyy','kk........yy.','kkwww........','kkwwwkrrrrrrk','kkwwwkrrrrrrk','kyyyyyyyyyyyk','kkkkkkkkkkkkk','kk.........kk']
+}
+function taskButtons(){
+  for(const [key,t] of Object.entries(tasks)){
+    const el=$('#'+key)
+    onCanvas(el.firstElementChild,()=>sprite(3,3,symbols[key],symbolPaint))
+    el.onclick=()=>choose(key)
+  }
+  reflect()
+}
+function reflect(){
+  for(const key in tasks){
+    const button=$('#'+key)
+    button.classList.toggle('selected',key===active)
+    button.classList.toggle('waiting',key===intent&&!active)
+    button.setAttribute('aria-pressed',key===intent)
+  }
+}
+function choose(key){
+  takeOver()
+  if(key===intent){stopTask();return}
+  const t=tasks[key]
+  go(t.f,t.x,key)
+}
+function stopTask(){
+  const sleeping=active==='sleep'
+  intent=active='';queued=null
+  clearThought()
+  reflect()
+  if(phase==='idle'){
+    pGoal=personX;followPet(2)
+    statusText(sleeping?'睡醒了，伸个懒腰':'点家具或选择动作')
+  }else{
+    pGoal=-37
+    statusText('到站后自由活动')
+  }
+}
+function beginTask(){
+  if(!intent||active||phase!=='idle'||floor!==tasks[intent].f||personX!==pGoal)return
+  active=intent;began=T;reflect()
+  onArrival()
+  statusText(autoOn()&&reason?reason:tasks[active].label+'中 · 再点结束')
+  note(active==='sleep'?330:659,.42,.044)
+}
+function findTask(x,y){
+  return Object.keys(tasks).find(k=>tasks[k].zones.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b))
+}
+function markFurniture(){
+  if(!hovered)return
+  for(const [l,t,r,b] of tasks[hovered].zones){
+    for(let x of [l,r])for(let y of [t,b]){
+      box(x===l?x:x-3,y,4,1,cream)
+      box(x,y===t?y:y-3,1,4,cream)
+    }
+  }
+}
+function television(x,y){
+  frame(x,y,32,20,'#3c3550')
+  box(x+2,y+2,28,15,'#202340')
+  box(x+27,y+18,2,1,active==='tv'?'#8bffd6':'#ff7455')
+  if(active!=='tv'){
+    line(x+4,y+11,x+10,y+5,'#494362',2);line(x+9,y+11,x+14,y+6,'#494362')
+    sprite(x+14,y+6,['w...','ww..','www.','wwww','www.','ww..','w...'],{w:'#cbd9ef'})
+    return
+  }
+  const s=elapsed(),z=x+2,v=y+2
+  // 两套轮换的微型节目，海上帆船和雪地滑行。
+  glow(x+16,y+12,30,'#96d9ff62')
+  pen.save();pen.beginPath();pen.rect(z,v,28,15);pen.clip()
+  if(s%10<5){
+    box(z,v,28,10,grad(v,10,'#779ffe','#ffc486'))
+    box(z+20,v+2,4,4,cream);box(z,v+10,28,5,'#327abe')
+    for(let i=0;i<10;i++)box(z+(i*13+s*8)%29,v+10+i%5,3,1,'#72dfdf')
+    const a=z-3+s%5*6,b=v+10+R(sin(s*5))
+    box(a,b,8,2,'#733748');box(a+3,b-8,1,8,ink)
+    for(let j=0;j<6;j++)box(a+4,b-7+j,1+j*.6,1,cream)
+  }else{
+    box(z,v,28,15,'#9dd5fc');box(z,v+10,28,5,'#e8f5ff')
+    for(let i=0;i<4;i++)pine(z+30-(i*10+s*9)%40,v+11,6+i,3)
+    const a=z+9+sin(s*3)*4,b=v+11-abs(sin(s*4))*3
+    box(a,b-5,3,2,'#db3654');box(a,b-3,3,3,ink);box(a-2,b,8,1,'#aa3e38')
+  }
+  pen.restore()
+}
+function browserScreen(x,y){
+  const s=elapsed()
+  if(autoOn()){
+    box(x,y,26,13,'#19334d')
+    for(let i=0;i<5;i++){
+      box(x+1,y+1+2*i,1,1,'#59788f')
+      box(x+4,y+1+2*i,3,1,'#d691be')
+      box(x+8,y+1+2*i,i===4?F(s*9)%14:5+(i*7)%12,1,i%2?gold:'#94f7dd')
+    }
+    box(x+8+F(s*9)%14,y+9,1,2,cream)
+    return
+  }
+  box(x,y,26,13,'#d6f1ff');box(x,y,26,3,'#626ec7')
+  for(let i=0;i<3;i++)box(x+1+i*2,y+1,1,1,cream)
+  for(let i=0;i<2;i++){
+    const row=y+4+i*5
+    box(x+2,row,5,4,['#408799','#e28260','#8661ad'][(i+F(s/2))%3])
+    box(x+8,row,14,1,'#393865');box(x+8,row+2,8+R(4*sin(s*4)),1,'#8395ad')
+  }
+  sprite(x+14+sin(s*2)*6,y+6+cos(s*2)*2,['k..','kk.','kkk','.k.'],{k:ink})
+  glow(x+13,y+7,25,'#90eaff42')
+}
+function cup(x,y,s){
+  x=R(x);y=R(y)
+  frame(x+5,y+1,5,4,wood,cream)
+  frame(x-1,y-1,9,8,'#fff6d9',beam);box(x,y,7,1,'#a74f27')
+  box(x,y+4,7,1,'#31a292');box(x+3,y+1,1,3,'#ed7852')
+  for(let j=0;j<2;j++)for(let k=0;k<4;k++){
+    let n=(s*5+k+j*4)%9
+    box(x+2+3*j+sin(n*.8+s),y-2-n,1,1,'#fff9e4ba')
+  }
+}
+function zzz(x,y){
+  for(let j=0;j<2;j++){
+    let a=(elapsed()*5+j*8)%16
+    sprite(x+a*.55,y-a,['wwwww','...w.','..w..','.w...','wwwww'],{w:cream})
+  }
+}
+function slumber(){
+  let breathing=R(.65*sin(elapsed()*2.4))
+  // 枕头、侧卧的脸、红格被子
+  frame(-96,99,23,13,cream,wood)
+  sprite(-93,95+breathing,[
+    '...kkkkkkkkk.....','..kbbbbbbbbkk....','.kbbbbbppppppk...','kbbbbbppppppppk..',
+    'kbbbbpppppppppk..','kbbbppppppppppk..','kbbbppkkkppkkpk..','kbbbppppppppppk..',
+    '.kbbpoppppppppk..','..kbpppppppppk...','...kkkkkkkkkk....'
+  ],coat)
+  const y=101+breathing
+  frame(-79,y,40,121-y,'#b43f57')
+  for(let i=0;i<4;i++)box(-74+i*9,y+1,3,119-y,'#da585b')
+  box(-78,y+6,38,2,'#f09375');box(-79,y,6,120-y,cream)
+  box(-82,105+breathing,6,3,coat.p)
+  zzz(-76,91)
+}
+function restingDog(x,y){
+  box(x-9,y-2,19,2,ink);box(x-5,y-6,13,5,fur.w);box(x+2,y-7,5,3,fur.a)
+  sprite(x-11,y-9,dogHead.map((r,i)=>i===5?'.bbkkwwkkwbb.':r),fur)
+}
+function seated(x,y,flip,chair){
+  if(chair){
+    frame(x-7,y-18,5,15,'#36516c');frame(x-8,y-8,16,4,'#246466')
+    box(x-1,y-5,3,8,ink);box(x-7,y+2,14,1,ink)
+  }
+  sprite(x-8,y-30,hero.slice(0,23),coat,flip)
+  const dir=flip?-1:1
+  for(let i=0;i<2;i++){
+    const a=x+dir*(3+5*i)
+    frame(a-2,y-9,5,8,coat.d)
+    box(a-2+(flip?-2:0),y-3,7,3,ink);box(a-1+(flip?-2:0),y-2,5,1,coat.b)
+  }
+}
+function showActivity(x,y){
+  const s=elapsed()
+  if(active==='sleep'){slumber();return}
+  if(active==='play'){throwBall(x,y);return}
+  if(active==='eat'){sandwich(x,y);return}
+  if(active==='tv'){
+    seated(x,y-1,false,false)
+    box(x+5,y-13,7,4,coat.t);box(x+10,y-14,4,4,coat.p)
+    box(x+12,y-16,7,3,ink);box(x+17,y-16,1,1,'#e86566')
+    if(s%5<.45)box(x+20,y-17,2,2,gold)
+    glow(x+6,y-20,15,'#8defff42')
+  }else if(active==='web'){
+    seated(x,y-3,false,true)
+    box(x+7,y-18,15,2,beam);box(x+8,y-18,13,1,cream)
+    for(let i=0;i<2;i++){
+      let a=x+8+i*4,b=y-18-Number(sin(s*17+i*3)>0)*2
+      line(x+3,y-16+i*2,a,b+1,ink,4)
+      line(x+3,y-16+i*2,a,b+1,coat.t,3);box(a,b-1,4,3,coat.p)
+    }
+  }else if(active==='tea'){
+    person(x,y,-1,false)
+    let lift=min(1,max(0,(sin(s*1.7)+.3)*1.4))
+    let a=x-14+lift*4,b=y-10-lift*5
+    cup(a,b,s)
+    line(x+3,y-10,a+8,b+3,coat.t,4);box(a+7,b+2,3,4,coat.p)
+  }else if(active==='read'){
+    person(x,y,1,false)
+    let a=x-4,b=y-14
+    frame(a,b,17,11,'#b83c43');box(a+1,b,15,2,cream);box(a+8,b+1,1,9,beam)
+    box(a+10,b+4,5,1,gold)
+    box(a-1,b+5,3,4,coat.p);box(a+15,b+5,3,4,coat.p)
+    if(s%3<.75){
+      let p=s%3/.75
+      box(a+8-6*p,b-1-3*sin(p*Math.PI),6,3,cream)
+    }
+  }
+}
+
+// 扔出红球，再由小狗把球顶回手中。
+function arc(){
+  const phase=elapsed()%3.4
+  const progress=min(1,phase/1.22)
+  const back=min(1,max(0,(phase-1.22)/1.16))
+  return {x:progress-back,height:sin(progress*Math.PI)*18+sin(back*Math.PI)*12,
+    jump:max(0,1-abs(phase-1.22)/.3)}
+}
+function throwBall(x,y){
+  const a=arc()
+  person(x,y,1,false)
+  line(x+3,y-10,x+10,y-14,ink,4)
+  line(x+3,y-10,x+10,y-14,coat.t,3)
+  box(x+10,y-15,4,4,coat.p)
+  const bx=R(x+13+32*a.x),by=R(y-15-a.height-a.x*5)
+  sprite(bx-3,by-3,['..kkk..','.krrrk.','krwwrrk','krwrrrk','krrrrrk','.krrrk.','..kkk..'],coat)
+}
+function playDog(y){
+  const a=arc()
+  dog(dogX,y-6*a.jump,-1,a.jump>0)
+  if(a.jump>.5)box(dogX+5,y-22,2,2,gold)
+}
+function sandwich(x,y){
+  seated(x,y-1,false,false)
+  const bite=min(1,max(0,sin(elapsed()*2)*1.8))
+  const a=x+6-4*bite,b=y-14-6*bite
+  line(x+2,y-11,a,b+4,coat.t,4)
+  sprite(a,b,['..kkkkkkk..','.kyyyyyyyk.','kyywywyyywk','ktttttttttk','krrrrrrrrrk','kyyyyyyyyyk','.kkkkkkkkk.'],symbolPaint)
+  box(a-1,b+4,3,3,coat.p);box(a+9,b+4,3,3,coat.p)
+  if(bite>.9)box(a+5,b+8+elapsed()*7%6,1,1,gold)
+}
+
+</script>
+<script>
+// 以游戏小时为单位。现实模式跟随设备时钟，一日预演每秒走 6 分钟。
+const routine=[
+  [0,'sleep','夜深了'],[8,'tea','早安，喝杯热茶'],[9,'web','开始工作'],
+  [12,'play','午休，陪狗狗玩'],[13,'read','午后读书'],[14,'web','继续工作'],
+  [18,'read','读会儿书'],[20,'tv','晚间节目'],[23,'sleep','熄灯，晚安']
+]
+const clampStat=v=>min(100,max(0,v))
+function localMinute(){
+  const now=new Date()
+  return now.getHours()*60+now.getMinutes()+now.getSeconds()/60
+}
+function initialNeeds(){return {hunger:44,energy:78,mood:68}}
+function readNeeds(){
+  const stats=initialNeeds()
+  try{
+    const saved=JSON.parse(localStorage.getItem('pixel-lift-lesson1-needs-v1'))
+    for(const key in stats)if(Number.isFinite(saved?.[key]))stats[key]=clampStat(saved[key])
+  }catch{}
+  return stats
+}
+const realStats=readNeeds()
+let needs=realStats, minute=localMinute(), demo=false, automatic=true, resumeAt=12
+let reason='',priority='',nextDecision=0,nextDisplay=0,nextSave=15,sky=''
+function saveNeeds(){
+  try{localStorage.setItem('pixel-lift-lesson1-needs-v1',JSON.stringify(realStats))}catch{}
+}
+window.addEventListener('pagehide',saveNeeds)
+function updateNeeds(stats,task,hours){
+  const sleeping=task==='sleep',working=task==='web'
+  const hunger=task==='eat'?-145:sleeping?2:task==='play'?13:10
+  const energy=sleeping?16:working?-9:task==='play'?-6:task==='tea'?5:task==='eat'?2:task==='tv'?-1:-3
+  let mood=working?-11:task==='play'?38:task==='tv'?7:task==='read'?3:sleeping?1:2
+  if(stats.hunger>75||stats.energy<20)mood-=8
+  stats.hunger=clampStat(stats.hunger+hours*hunger)
+  stats.energy=clampStat(stats.energy+hours*energy)
+  stats.mood=clampStat(stats.mood+hours*mood)
+}
+// 夜间优先睡眠。重要日程先留半小时，随后根据需求调整，恢复到目标值才结束。
+function planDay(m,n,care=''){
+  const [hour,key,why]=routine.filter(([h])=>h*60<=m).at(-1)
+  if(key==='sleep'||([8,9,12,20].includes(hour)&&m<hour*60+30))return [key,why,'']
+  if(n.hunger>=72||(care==='eat'&&n.hunger>18))return ['eat','肚子饿了，吃点东西','eat']
+  if(n.energy<=24||(care==='sleep'&&n.energy<58))return ['sleep','累了，补个觉','sleep']
+  if(n.mood<=36||(care==='play'&&n.mood<72))return ['play','想和狗狗玩一会儿','play']
+  return [key,why,'']
+}
+function takeOver(){
+  resumeAt=T+(demo?10:30)
+  reason=priority='';nextDisplay=nextDecision=0
+}
+function autoOn(){return automatic&&T>=resumeAt}
+function decide(){
+  if(!autoOn())return
+  const [key,why,care]=planDay(minute,needs,priority)
+  priority=care
+  if(intent!==key){
+    reason=why
+    go(tasks[key].f,tasks[key].x,key)
+  }else if(reason!==why){
+    reason=why
+    if(active)statusText(reason)
+  }
+}
+// 预演期间暂停实时世界的游戏时钟 T，保留活动、接管倒计时和气泡的剩余时长。
+let liveDay
+function startPreview(){
+  liveDay={
+    T,automatic,resumeAt,reason,priority,intent,active,began,queued,
+    floor,destination,phase,phaseTime,liftY,doorRatio,
+    personX,dogX,pGoal,dGoal,pDir,dDir,heart,
+    pet:{...pet},thought:{...thought},message:$('#message').textContent
+  }
+  // 从当前楼层开启新日程，避免沿用实时世界未完成的乘梯任务。
+  minute=450;needs={hunger:41,energy:87,mood:64}
+  automatic=true;resumeAt=0
+  reason=priority=intent=active='';queued=null
+  destination=floor;phase='idle';phaseTime=doorRatio=heart=0
+  liftY=floorY(floor)
+  startPetPreview()
+}
+function resumeLiveDay(){
+  // 设备时间继续向前，按新时间重评作息时仍需知道先前的优先任务。
+  minute=localMinute();needs=realStats
+  ;({T,automatic,resumeAt,reason,priority,intent,active,began,queued,
+    floor,destination,phase,phaseTime,liftY,doorRatio,
+    personX,dogX,pGoal,dGoal,pDir,dDir,heart}=liveDay)
+  Object.assign(pet,liveDay.pet)
+  Object.assign(thought,liveDay.thought,{needsPaint:true})
+  $('#thoughtText').textContent=thought.text
+  statusText(liveDay.message)
+  liveDay=null
+}
+function toggleDemo(){
+  demo=!demo
+  if(demo)startPreview()
+  else resumeLiveDay()
+  nextDecision=nextDisplay=0
+  $('#preview').textContent=demo?'回到实时':'快进一天'
+  $('#preview').setAttribute('aria-pressed',demo)
+  decide();reflect();controls();refreshHUD()
+}
+$('#preview').onclick=toggleDemo
+$('#auto').onclick=()=>{
+  if(autoOn()){
+    automatic=false;reason=priority=''
+    if(intent)stopTask()
+    statusText('手动模式 · 自由活动')
+  }else{
+    automatic=true;resumeAt=0
+    decide()
+  }
+  refreshHUD()
+}
+function refreshHUD(){
+  petHUD()
+  const pad=n=>String(F(n)).padStart(2,'0')
+  $('#time').textContent=pad(minute/60)+':'+pad(minute%60)
+  $('#speed').textContent=demo?'快进 ×360':'本地时间'
+  $('#auto').textContent=!automatic?'手动':autoOn()?'自动生活':Math.ceil(resumeAt-T)+'s 后自动'
+  $('#auto').setAttribute('aria-pressed',autoOn())
+  $('#auto').title=autoOn()?'切换到手动模式':'立刻恢复自动生活'
+  for(const k in needs){
+    const v=R(needs[k])
+    $('#'+k).textContent=v
+    $('#'+k+'Bar').style.setProperty('--value',v+'%')
+    $('#'+k+'Bar').classList.toggle('low',k==='hunger'?v>=72:v<=(k==='energy'?24:36))
+  }
+  const newSky=minute<420||minute>=1200?'night':minute<540?'dawn':minute<1020?'day':'dusk'
+  if(newSky!==sky){sky=newSky;scenery()}
+}
+function lifeTick(dt){
+  minute=demo?(minute+dt*6)%1440:localMinute()
+  // 手动互动也要有可见的反馈，自动作息使用正常的小时速率。
+  const rate=demo?360:!autoOn()&&active?60:1
+  updateNeeds(needs,active,dt*rate/3600)
+  if(T>=nextDecision){decide();nextDecision=T+.16}
+  if(T>=nextDisplay){refreshHUD();nextDisplay=T+.25}
+  if(!demo&&T>=nextSave){saveNeeds();nextSave=T+15}
+}
+
+</script>
+<script>
+// 想法跟随角色，但不会改变活动、作息或手动接管的时间。
+const thoughtCanvas=$('#thought')
+const thoughtSeconds=3.6
+const thought={text:'',until:0,next:0,workBreak:false}
+const thoughtIcons={
+  ...symbols,
+  pet:['..rr...rr..','.rrrr.rrrr.','rrrrrrrrrrr','rwwrrrrrrrr','rwrrrrrrrrr','.rrrrrrrrr.','..rrrrrrr..','...rrrrr...','....rrr....','.....r.....'],
+  snow:['.....b.....','..b..b..b..','...bbbbb...','.b..bbb..b.','..b..b..b..','bbbbbbbbbbb','..b..b..b..','.b..bbb..b.','...bbbbb...','..b..b..b..','.....b.....']
+}
+const activityLines={
+  tea:'暖暖手，再喝一口。',web:'先把这几行写完。',read:'再翻一页就好。',play:'接住！这次抛高点。',
+  tv:'今晚会演什么呢？',eat:'面包烤得刚刚好！'
+}
+function ideaFor(key){
+  if(key==='sleep')return priority==='sleep'?'好累，眯一会儿吧。':'希望明天也是好天气。'
+  if(key==='eat')return '好想吃个三明治！'
+  if(key==='play')return needs.mood<=36?'去找小狗玩一会儿吧。':'小家伙，想玩球吗？'
+  if(key==='tea')return minute>=480&&minute<540?'早安！又是美好的一天。':'去泡杯热茶吧。'
+  if(key==='web')return autoOn()?'开工啦！':'看看有什么新鲜事。'
+  if(key==='read')return '上次读到哪儿了？'
+  return activityLines[key]
+}
+function think(icon,text){
+  thought.lesson=false
+  thought.text=text
+  thought.icon=icon
+  thought.until=T+thoughtSeconds
+  thought.next=T+26
+  thought.needsPaint=true
+  $('#thoughtText').textContent=text
+}
+function clearThought(){
+  thought.text=''
+  thought.next=T+20
+  $('#thoughtText').textContent=''
+}
+function onPlan(key){
+  thought.workBreak=false
+  if(!key){clearThought();return}
+  think(key,ideaFor(key))
+}
+function onArrival(){
+  if(active==='sleep'){
+    clearThought()
+  }else if(T>=thought.until&&activityLines[active]!==thought.text){
+    think(active,activityLines[active])
+  }
+}
+function snowThought(){
+  if(active!=='sleep')think('snow',snowing?'今天的雪真漂亮！':'雪停了，好安静。')
+}
+function idleThought(){
+  if(phase!=='idle'||active==='sleep'||T<thought.until)return
+  if(active==='web'&&!thought.workBreak&&elapsed()>=18){
+    thought.workBreak=true
+    think('tea','眼睛有点酸，想歇会儿。')
+    return
+  }
+  if(T<thought.next)return
+  if(needs.hunger>=72&&active!=='eat')think('eat',ideaFor('eat'))
+  else if(needs.energy<=24)think('sleep','好累啊，想歇一会儿。')
+  else if(needs.mood<=36&&active!=='play')think('play',ideaFor('play'))
+  else if(snowing&&thought.icon!=='snow')snowThought()
+  else if(thought.icon!=='pet')think('pet','小狗又在偷看我。')
+  else think('tea','想闻闻热茶的香气。')
+}
+
+// 用独立的高清画布画中文，保留小屋原来的低分辨率像素网格。
+const bubbleView={}
+function sizeThought(w,unit){
+  bubbleView.width=w
+  bubbleView.unit=unit
+  bubbleView.font=max(12,min(18,R(unit*5.5)))
+  thought.needsPaint=true
+}
+function paintThought(){
+  const font=bubbleView.font
+  const width=font*Array.from(thought.text).length+font*2+24
+  const height=font+20
+  Object.assign(bubbleView,{widthPx:width,heightPx:height})
+  thoughtCanvas.width=width*2
+  thoughtCanvas.height=(height+20)*2
+  thoughtCanvas.style.width=width+'px'
+  thoughtCanvas.style.height=(height+20)+'px'
+  onCanvas(thoughtCanvas,()=>{
+    pen.scale(2,2)
+    // 阶梯形描边、暖色纸面和右下方的阴影。
+    function panel(d,y,c){
+      box(7+d,y,width-14-2*d,height-2*d,c)
+      box(3+d,y+3,width-6-2*d,height-6-2*d,c)
+      box(d,y+7,width-2*d,height-14-2*d,c)
+    }
+    panel(0,3,'#24183188')
+    panel(0,0,ink)
+    panel(2,2,'#f3ce96')
+    panel(2,1,'#fff4d7')
+    const icon=thoughtIcons[thought.icon]
+    pen.save()
+    pen.translate(11,(height-icon.length*1.5)/2)
+    pen.scale(1.5,1.5)
+    sprite(0,0,icon,symbolPaint)
+    pen.restore()
+    pen.fillStyle=ink
+    pen.font='600 '+font+'px "PingFang SC", "Hiragino Sans GB", "Heiti TC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif'
+    pen.textBaseline='middle'
+    pen.fillText(thought.text,36,height/2,width-44)
+  })
+  thought.needsPaint=false
+}
+function drawThought(){
+  const visible=thought.text&&T<thought.until&&(active!=='sleep'||thought.lesson)
+  thoughtCanvas.hidden=!visible
+  if(!visible)return
+  if(thought.needsPaint)paintThought()
+  const {width,unit,widthPx:w,heightPx:h}=bubbleView
+  const head=width*(.5+personX/W)
+  const left=R(max(5,min(width-w-5,head-w/2)))
+  const top=R(originY+(liftY-150-(active==='web'?35:32))*unit-h-20)
+  // 两颗小气泡始终指向帽子，即使主体已经碰到屏幕边缘。
+  const ctx=thoughtCanvas.getContext('2d')
+  ctx.clearRect(0,h+3,w,17)
+  const tail=R(head-left)
+  for(const [x,y,s] of [[tail+5,h+3,9],[tail,h+14,5]]){
+    ctx.fillStyle=ink;ctx.fillRect(x-s/2+.5,y,s,s)
+    ctx.fillStyle='#fff4d7';ctx.fillRect(x-s/2+2.5,y+2,s-4,s-4)
+  }
+  const remaining=thought.until-T
+  const alpha=min(1,remaining/.4,(thoughtSeconds-remaining)/.17)
+  thoughtCanvas.style.opacity=alpha
+  thoughtCanvas.style.transform='translate('+left+'px,'+(top+R((1-alpha)*4))+'px)'
+}
+
+</script>
+<script>
+// 小狗自己决定去哪儿。主人换楼时，先跑回主人所在层，再一起乘电梯。
+function freshPetNeeds(){return {hunger:42,mood:66}}
+const livePet=freshPetNeeds()
+const pet={
+  needs:livePet, mode:'follow',y:floorY(1),target:1,walking:false,
+  heldUntil:5,arrived:null,food:false,exploreAfter:0,nextFloor:1,nextInvite:20,
+  message:'',icon:'',until:0
+}
+const petNames={
+  follow:'跟着你',nap:'打盹',explore:'巡逻',invite:'想玩球',wait:'等开饭',
+  meal:'吃饭',joy:'开心',lonely:'想你了',play:'接球',ride:'一起乘梯'
+}
+const bowlX=30, stairsX=-114
+function petSays(icon,text,seconds=3){
+  pet.icon=icon;pet.message=text;pet.until=T+seconds
+}
+function petMode(mode,f,x){
+  if(pet.mode!==mode||pet.target!==f||dGoal!==x){
+    pet.arrived=null
+    pet.until=0
+  }
+  pet.mode=mode;pet.target=f;dGoal=x
+}
+function beside(x){return x>0?x-23:x+23}
+function followGoal(){
+  return ({sleep:-28,web:-23,read:-46,tv:-8,eat:-8,play:-4})[intent]??beside(pGoal)
+}
+function followPet(seconds=5){
+  pet.heldUntil=T+seconds
+  petMode('follow',floor,followGoal())
+}
+function startPetPreview(){
+  pet.needs=freshPetNeeds()
+  pet.food=false;pet.y=liftY
+  pet.nextInvite=T+20;pet.exploreAfter=0;pet.nextFloor=1;pet.until=0
+  followPet()
+}
+function petHUD(){
+  const caption=pet.until>T?pet.message:petNames[pet.mode]
+  $('#petStatus').textContent=caption
+  $('#petFood').textContent=R(pet.needs.hunger)
+  $('#petMood').textContent=R(pet.needs.mood)
+  $('#feedPet').textContent=pet.food?'已放粮':'喂食'
+  $('#feedPet').disabled=pet.food
+  $('#callPet').disabled=phase!=='idle'||active==='play'
+}
+function feedPet(){
+  if(pet.food)return
+  pet.food=true
+  if(phase==='idle'&&active!=='play'){
+    petMode('meal',1,bowlX-15)
+    petSays('food','闻到香味啦！')
+  }
+  petHUD()
+}
+function callPet(){
+  if(phase!=='idle'||active==='play')return
+  followPet(7);petSays('love','来啦！')
+  petHUD()
+}
+$('#feedPet').onclick=feedPet
+$('#callPet').onclick=callPet
+function touchPet(){
+  if(pet.mode==='invite'){
+    choose('play')
+    return
+  }
+  if(active!=='sleep')think('pet','你也喜欢摸摸头呀！')
+  needs.mood=min(100,needs.mood+3)
+  pet.needs.mood=clampStat(pet.needs.mood+15)
+  heart=1.6
+  if(active!=='play'&&pet.mode!=='meal'){
+    petMode('joy',floor,beside(personX))
+    pet.heldUntil=T+5
+  }
+  petSays('love','最喜欢你啦！')
+  note(988);setTimeout(()=>note(1318),105)
+}
+function petDecision(){
+  const here=pet.arrived===null?0:T-pet.arrived
+  if(active==='play'){
+    petMode('play',1,-4)
+    pet.nextInvite=T+30
+    return
+  }
+  if(intent&&!active){followPet();return}
+  if(pet.mode==='meal'&&here>=3){
+    pet.food=false
+    pet.needs.hunger=5
+    pet.needs.mood=clampStat(pet.needs.mood+9)
+    petMode('joy',1,1);pet.heldUntil=T+4
+    petSays('love','吃饱啦！')
+    return
+  }
+  if(pet.food&&pet.mode==='meal')return
+  if(T<pet.heldUntil&&(pet.mode==='joy'||pet.mode==='follow'))return
+  if(pet.food){petMode('meal',1,bowlX-15);return}
+  if(active==='sleep'){petMode('nap',3,-28);return}
+  if(pet.needs.hunger>=72){petMode('wait',1,bowlX-15);return}
+  if(pet.mode==='invite'){
+    if(here<9)return
+    pet.nextInvite=T+35
+    petMode('lonely',floor,beside(personX))
+    return
+  }
+  if(pet.mode==='lonely'&&here<6)return
+  if(pet.mode==='explore'&&here<5)return
+  if(T>=pet.nextInvite||pet.needs.mood<35&&T>=pet.nextInvite-15){
+    petMode('invite',floor,beside(personX))
+    return
+  }
+  if(pet.mode==='nap'&&here<8)return
+  if((active==='web'||active==='read')&&T>=pet.exploreAfter){
+    pet.exploreAfter=T+25
+    petMode('explore',pet.nextFloor,-20)
+    pet.nextFloor=pet.nextFloor===1?3:1
+    return
+  }
+  if(pet.mode==='nap'||pet.mode==='explore'||pet.mode==='lonely'){
+    followPet(4)
+  }else if(floor===1){
+    petMode('nap',1,abs(personX)<17?-22:0)
+  }else{
+    petMode('explore',floor,personX<-35?15:-65)
+  }
+}
+// 每层左侧的小梯子是狗狗独自换楼的路径。
+function movePet(dt,speed){
+  const targetY=floorY(pet.target)
+  const x=pet.y===targetY?dGoal:stairsX
+  dDir=Math.sign(x-dogX)||dDir
+  dogX=approach(dogX,x,speed*dt)
+  if(dogX===stairsX)pet.y=approach(pet.y,targetY,speed*dt)
+  pet.walking=pet.y!==targetY||dogX!==dGoal
+  if(pet.walking){pet.arrived=null;return}
+  if(pet.mode==='wait'||pet.mode==='meal')dDir=1
+  else if(pet.mode!=='ride')dDir=Math.sign(personX-dogX)||-1
+  if(pet.arrived!==null)return
+  pet.arrived=T
+  if(pet.mode==='invite')petSays('ball','点我玩球！',9)
+  if(pet.mode==='wait')petSays('food','肚子饿啦！',6)
+  if(pet.mode==='lonely')petSays('sad','陪陪我吧…')
+  if(pet.mode==='nap')petSays('sleep','眯一会儿…')
+  if(pet.mode==='explore')petSays('paw','到处闻闻！')
+}
+function tickPet(dt,motion){
+  const n=pet.needs
+  const rate=demo?2.4:1
+  n.hunger=clampStat(n.hunger+dt*rate*(pet.mode==='nap'?.08:pet.mode==='play'?.55:.28))
+  n.mood=clampStat(n.mood+dt*(active==='play'?4:pet.mode==='wait'?-.55:pet.mode==='nap'?.1:-.22))
+  if(phase==='board'){
+    petMode('ride',floor,74)
+    movePet(motion,settings.walkSpeed*1.4)
+  }else if(phase==='exit'){
+    petMode('follow',floor,followGoal())
+    movePet(motion,settings.walkSpeed*1.15)
+    pet.heldUntil=T+5
+  }else if(phase==='idle'){
+    petDecision()
+    movePet(motion,pet.mode==='follow'||pet.mode==='play'?96:54)
+  }else{
+    pet.walking=false
+    pet.y=liftY
+  }
+}
+function petProps(){
+  for(let x of [-121,-107])frame(x,126,3,124,wood)
+  for(let i=0;i<16;i++)frame(-122,128+i*8,19,4,plank)
+  for(let f=1;f<=3;f++)box(-124,floorY(f),23,2,cream)
+  const y=floorY(1)
+  if(pet.food)for(let j=0;j<6;j++)box(bowlX-6+j*2,y-8+abs(j-3)%2,3,4,j%2?gold:wood)
+  frame(bowlX-8,y-6,16,6,'#e4564b')
+  box(bowlX-8,y-5,16,1,cream)
+  box(bowlX-2,y-3,4,2,'#ffd992')
+}
+const petIcons={
+  ball:symbols.play,food:symbols.eat,love:thoughtIcons.pet,
+  sleep:['kkkkkkk','....kk.','...kk..','..kk...','.kk....','kkkkkkk'],
+  sad:['.........','.kk...kk.','.........','....k....','..kk.kk..','.k.....k.'],
+  paw:['..kk.kk..','..kk.kk..','kk.....kk','kk.kkk.kk','..kkkkk..','.kkkkkkk.','.kkk.kkk.']
+}
+// 气泡随小狗位置和时间浮动，点击检测与绘制共用游戏像素坐标。
+function petBubbleRect(){
+  if(heart>0||T>=pet.until||pet.icon==='sleep')return
+  const x=R(dogX)
+  return {left:x+(x<0?11:-11)-9,top:R(pet.y)-34+R(sin(T*3)),width:19,height:16}
+}
+function hitsPet(x,y){
+  if(abs(x-dogX)<12&&abs(y-(pet.y-7))<8)return true
+  if(pet.mode!=='invite'||pet.icon!=='ball'||pet.walking)return false
+  const rect=petBubbleRect()
+  if(!rect)return false
+  return x>=rect.left&&x<rect.left+rect.width&&y>=rect.top&&y<rect.top+rect.height
+}
+function drawPet(){
+  const y=R(pet.y)-1,x=R(dogX)
+  box(x-7,y-1,15,2,'#381d364d')
+  if(!pet.walking&&(pet.mode==='nap'||pet.mode==='lonely')){
+    restingDog(x,y)
+    if(pet.mode==='nap')zzz(x,y-13)
+  }else if(pet.mode==='play'&&!pet.walking)playDog(y)
+  else{
+    const bob=pet.mode==='meal'&&!pet.walking?R(2+2*sin(T*9)):0
+    dog(x,y+bob-(heart>1.25?4*sin((1.6-heart)*9):0),dDir,pet.walking,pet.needs.mood)
+    if(pet.mode==='invite'&&!pet.walking)sprite(x+dDir*9-3,y-8,
+      ['..kkk..','.krrrk.','krwwrrk','krwrrrk','krrrrrk','.krrrk.','..kkk..'],coat)
+  }
+  if(heart>0)sprite(x-5,y-31+heart*7,thoughtIcons.pet,symbolPaint)
+  const rect=petBubbleRect()
+  if(!rect)return
+  const a=rect.left+9,b=rect.top+1,rows=petIcons[pet.icon]
+  frame(rect.left,rect.top,rect.width,rect.height,cream)
+  box(a-2,b+14,4,2,ink);box(a-1,b+16,2,2,cream)
+  sprite(a-F(rows[0].length/2),b+7-F(rows.length/2),rows,symbolPaint)
+}
+onCanvas($('#petFace'),()=>sprite(3,3,dogHead,fur))
+
+</script>
+<script>
+// 第一次改动可以从这里开始。单位分别为游戏像素/秒、秒和秒。
+const settings={walkSpeed:100,secondsPerFloor:3,doorSeconds:1}
+const names=['','壁炉客厅','工作室','阁楼卧室']
+const buttons=[...document.querySelectorAll('.floor')]
+let floor=1, destination=1, phase='idle', phaseTime=0, liftY=floorY(1), doorRatio=0
+let personX=-36,dogX=-9,pGoal=-36,dGoal=-9,pDir=1,dDir=-1,heart=0
+let music=false,audio,melody,beat=0
+function note(freq,duration=.45,volume=.08){
+  if(!music)return
+  const wave=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime
+  wave.frequency.value=freq
+  wave.connect(gain);gain.connect(audio.destination)
+  gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(volume,t+.025)
+  gain.gain.exponentialRampToValueAtTime(.0001,t+duration)
+  wave.start();wave.stop(t+duration+.02)
+}
+$('#sound').onclick=async()=>{
+  audio??=new AudioContext()
+  music=!music
+  $('#sound').setAttribute('aria-pressed',music);icons()
+  if(!music){clearInterval(melody);await audio.suspend();return}
+  await audio.resume()
+  const play=()=>{
+    const seq=[76,79,83,0,81,79,74,0,72,76,79,83,81,0,79,0,74,78,81,0,83,86,83,0,79,76,74,0,72,0,0,0]
+    const midi=seq[beat%seq.length]
+    if(midi)note(440*2**((midi-69)/12),1.6,.042)
+    if(beat%4===0)note([131,98,110,87,98,123,110,131][(beat/4)%8],2.4,.045)
+    beat++
+  }
+  if(music){play();melody=setInterval(play,420)}
+}
+$('#snow').onclick=()=>{
+  snowing=!snowing;$('#snow').setAttribute('aria-pressed',snowing)
+  snowThought()
+  note(snowing?880:587)
+  statusText(snowing?'又下雪了，看看窗外吧':'雪停了，山里好安静')
+}
+let originY=0
+function resize(){
+  let w=$('main').clientWidth,h=$('main').clientHeight
+  const wide=h<=550&&w>=600
+  const top=wide?54:(w<=1080||w/h<=1.5)?102:84
+  const bottom=wide?67:w<=720?120:w<=1050?116:max(80,h*.097)
+  const petBar=wide||(w>1080&&w/h>1.5)?0:44
+  $('main').style.setProperty('--petBottom',bottom+'px')
+  let unit=min(w/278,(h-top-bottom-petBar)/229,h/300)
+  // 楼顶和雪地之间有 229 个游戏像素，横屏要给左边的状态栏留位。
+  if(wide)unit=min(unit,w/470)
+  originY=(top+h-bottom-petBar)/2+3*unit
+  unit=max(.4,unit)
+  W=Math.ceil(w/unit/2)*2;H=Math.ceil(max(h-originY,originY)/unit)*2
+  world.width=W;world.height=H
+  world.style.height=H*unit+'px'
+  world.style.top=originY-H*unit/2+'px'
+  $('main').style.setProperty('--center',originY+'px')
+  pen.setTransform(1,0,0,1,W/2,H/2-150)
+  $('main').style.setProperty('--u',unit+'px')
+  sizeThought(w,unit)
+  scenery()
+}
+function statusText(msg){
+  $('#room').textContent=phase==='travel'?'电梯里':names[floor]
+  $('#message').textContent=msg
+}
+function controls(){
+  for(let b of buttons){
+    const f=+b.dataset.f,active=phase!=='travel'&&f===floor, pending=destination===f&&!active
+    b.setAttribute('aria-current',active)
+    b.classList.toggle('pending',pending)
+    onCanvas(b.firstElementChild,()=>textPixels(f+'F',2,1,active||pending?ink:cream))
+  }
+}
+function start(next,msg){
+  phase=next;phaseTime=0;statusText(msg);controls()
+}
+let queued=null
+function go(f,x=-37,key=''){
+  active='';intent=key;heart=0;reflect()
+  if(phase!=='idle'&&phase!=='exit'){
+    queued={f,x,key}
+    statusText(key?'接下来 · '+tasks[key].label:'接下来去 '+f+' 楼')
+    return
+  }
+  phase='idle'
+  onPlan(key)
+  pGoal=max(-91,min(30,x))
+  followPet()
+  if(f===floor){
+    statusText(key?'去'+tasks[key].label+'…':'点家具或选择动作')
+    return
+  }
+  destination=f
+  start('board','出发，去'+f+'楼！');note(523)
+}
+buttons.forEach(b=>b.onclick=()=>{takeOver();go(+b.dataset.f)})
+window.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return
+  if(/^[123]$/.test(e.key)){takeOver();go(+e.key)}
+  if(e.key==='Escape'&&intent){takeOver();stopTask()}
+})
+function pick(e){
+  let bounds=world.getBoundingClientRect()
+  let x=(e.clientX-bounds.left)*W/bounds.width-W/2,y=(e.clientY-bounds.top)*H/bounds.height-H/2+150
+  if(phase==='idle'&&hitsPet(x,y))return 'pet'
+  if(abs(x-bowlX)<9&&abs(y-(floorY(1)-4))<6)return 'bowl'
+  const action=findTask(x,y)
+  if(action&&y<=floorY(tasks[action].f)-14)return {action}
+  if(active==='tea'&&abs(x-personX+9)<8&&abs(y-(liftY-11))<7)return {action:'tea'}
+  if(action)return {action}
+  for(let f=1;f<=3;f++)if(x>-106&&x<91&&y<=floorY(f)+4&&y>floorY(f)-58)return {f,x:x>40?-37:x}
+}
+world.onpointermove=e=>{
+  const hit=pick(e)
+  hovered=e.pointerType==='touch'?'':hit?.action||''
+  world.style.cursor=hit?'pointer':'default'
+  world.title=hovered?tasks[hovered].label:''
+}
+world.onpointerleave=()=>{hovered=''}
+world.onclick=e=>{
+  const hit=pick(e)
+  if(hit==='bowl'){feedPet();return}
+  takeOver()
+  if(hit?.action){choose(hit.action);return}
+  if(hit==='pet'){
+    touchPet()
+  }else if(hit)go(hit.f,hit.x)
+  else if(intent)stopTask()
+}
+function approach(x,to,s){return x+Math.sign(to-x)*min(abs(x-to),s)}
+function tick(dt){
+  T+=dt;lifeTick(dt);idleThought()
+  const seconds=dt
+  if(demo&&autoOn())dt*=2.8
+  tickPet(seconds,dt)
+  phaseTime+=dt;heart=max(0,heart-dt)
+  if(['idle','board','exit'].includes(phase)){
+    const a=phase==='board'?60:pGoal
+    pDir=Math.sign(a-personX)||pDir
+    personX=approach(personX,a,dt*settings.walkSpeed)
+    if(phase==='idle'&&(intent!=='play'||!pet.walking))beginTask()
+    if(personX===a&&!pet.walking){
+      if(phase==='board')start('close','站稳啦，电梯要动了')
+      else if(phase==='exit'){
+        pDir=1;dDir=-1
+        start('idle',['','点电视看节目','点电脑、茶杯或书架','点床睡个好觉'][floor])
+        beginTask()
+      }
+    }
+  }else if(phase==='close'){
+    doorRatio=min(1,phaseTime/settings.doorSeconds)
+    if(doorRatio===1)start('travel','前往 '+destination+'F · '+names[destination])
+  }else if(phase==='travel'){
+    const p=min(1,phaseTime/(abs(destination-floor)*settings.secondsPerFloor))
+    liftY=floorY(floor)+(floorY(destination)-floorY(floor))*p*p*(3-2*p)
+    pet.y=liftY
+    if(p===1){
+      floor=destination;note(784);setTimeout(()=>note(1047),160)
+      start('open',floor+' 楼到了')
+    }
+  }else if(phase==='open'){
+    doorRatio=max(0,1-phaseTime/settings.doorSeconds)
+    if(doorRatio===0){
+      if(queued){
+        const q=queued;queued=null;phase='idle'
+        go(q.f,q.x,q.key)
+        if(phase==='idle')start('exit','到站啦')
+      }else start('exit','到站啦')
+    }
+  }
+}
+function render(){
+  outside();cabin();petProps();car(liftY)
+  const y=R(liftY)-1
+  const boarding=phase==='board'
+  if(!active)box(personX-8,y-1,17,2,'#381d364d')
+  if(active)showActivity(personX,y)
+  else person(personX,y,pDir,personX!==(boarding?60:pGoal)&&['idle','board','exit'].includes(phase))
+  drawPet()
+  if(doorRatio>0)glass(liftY,doorRatio)
+  flakes();markFurniture();drawThought()
+}
+// 切回页面时重新读取设备时间，后台不积累饥饿或扣除精力。
+let hiddenAt=0
+window.addEventListener('visibilitychange',()=>{
+  if($('#lesson').open)return
+  if(document.hidden){hiddenAt=Date.now();saveNeeds()}
+  else if(!demo&&hiddenAt){
+    resumeAt-=max(0,Date.now()-hiddenAt)/1000;hiddenAt=0
+    minute=localMinute();decide();refreshHUD()
+  }
+})
+let last=0
+function loop(ms){
+  if(!$('#lesson').open&&ms-last>=1000/32){
+    tick(min(.08,(ms-last)/1000));render();last=ms
+  }
+  requestAnimationFrame(loop)
+}
+window.addEventListener('resize',resize)
+icons();controls();taskButtons();resize();refreshHUD()
+snowThought()
+render();requestAnimationFrame(loop)
+
+</script>
+<script>
+// 第一课。把小屋里真实发生的事，变成角色能读懂的文字。
+function readScene(){
+  const pad=n=>String(Math.floor(n)).padStart(2,'0')
+  const place=phase==='idle'?names[floor]:'乘梯途中'
+  const doing=active?tasks[active].label:intent?'正准备'+tasks[intent].label:'自由活动'
+  return {
+    time:pad(minute/60)+':'+pad(minute%60),place,doing,snowing,
+    hunger:R(needs.hunger),energy:R(needs.energy),mood:R(needs.mood),
+    dog:pet.walking?'正在走动':petNames[pet.mode],food:pet.food,sleep:active==='sleep'
+  }
+}
+function makePrompt(scene,playful){
+  const voice=playful?'俏皮爱吐槽，喜欢拿自己开玩笑':'温柔细腻，留意身边的小事'
+  return [
+    '你住在雪山小镇的木屋里，性格'+voice+'。',
+    scene.time+'，'+scene.place+'，'+(scene.snowing?'窗外飘雪':'窗外没下雪')+'。你正在'+scene.doing.replace(/^正准备/,'准备')+'。',
+    '饥饿 '+scene.hunger+'，精力 '+scene.energy+'，心情 '+scene.mood+'（满分 100）。小狗'+scene.dog+'，食盆'+(scene.food?'有粮':'空着')+'。',
+    '根据此刻的一个细节，用第一人称写一句'+(scene.sleep?'梦话':'内心独白')+'。只回复这句话，最多 18 个字，不报数值，不编造过去的事。'
+  ].join('\n')
+}
+function sampleLine(s,wry){
+  if(s.sleep)return wry?'梦里也要遛狗吗？':'梦里，小狗跑在我前头。'
+  if(s.hunger>=72)return wry?'我的肚子在打鼓。':'想闻闻烤面包的香气。'
+  if(s.energy<=24)return wry?'眼皮比电梯还沉。':'想靠着炉火歇一会儿。'
+  if(s.doing==='喝茶')return wry?'我的鼻尖也喝到茶了。':'捧着杯子，手心暖了。'
+  if(s.dog==='想玩球')return wry?'球又来催我下班了。':'我想陪它再跑一圈。'
+  return s.snowing?(wry?'雪花倒是挺勤快的。':'雪落得真轻呀。'):(wry?'雪花也下班了。':'我喜欢这安静的山谷。')
+}
+const labDialog=$('#lesson')
+let labScene,playful=false
+function setVoice(next){
+  playful=next
+  $('#soft').setAttribute('aria-pressed',!next)
+  $('#wry').setAttribute('aria-pressed',next)
+  $('#promptText').value=makePrompt(labScene,playful)
+  $('#copyState').textContent=''
+  $('#answer').value=''
+  $('#labHelp').textContent='页面不会自动联网，离线示例使用预设台词。'
+}
+$('#listen').onclick=()=>{
+  labScene=readScene()
+  setVoice(playful)
+  labDialog.showModal()
+}
+$('#soft').onclick=()=>setVoice(false)
+$('#wry').onclick=()=>setVoice(true)
+$('#labClose').onclick=()=>labDialog.close()
+labDialog.onkeydown=e=>e.stopPropagation()
+$('#copyPrompt').onclick=async()=>{
+  const area=$('#promptText')
+  try{
+    await navigator.clipboard.writeText(area.value)
+    $('#copyState').textContent='已复制，发到当前对话即可'
+  }catch{
+    area.focus()
+    area.select()
+    $('#copyState').textContent='已选中，请按 ⌘C 或 Ctrl+C'
+  }
+}
+$('#sample').onclick=()=>{
+  $('#answer').value=sampleLine(labScene,playful)
+  $('#labHelp').textContent='这是预设示例。点击「显示气泡」试试看。'
+}
+$('#speak').onclick=()=>{
+  const text=$('#answer').value.trim()
+  if(!text||Array.from(text).length>18){
+    $('#labHelp').textContent='请填入 1 到 18 个字，标点也计入长度。'
+    return
+  }
+  labDialog.close()
+  think(active&&thoughtIcons[active]?active:(snowing?'snow':'pet'),text)
+  thought.lesson=true
+  thought.until=T+6
+  render()
+}
+</script>
+</html>
